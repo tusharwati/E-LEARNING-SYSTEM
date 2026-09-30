@@ -76,7 +76,7 @@ function render_footer()
                     <input type="hidden" name="return_to" value="index.php">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                     <div data-auth-fields="login">
-                        <label>Email or username<input type="email" name="email" autocomplete="email" required></label>
+                        <label>Email<input type="email" name="email" autocomplete="email" required></label>
                         <label>Password<span class="password-field"><input id="modal-login-password" type="password" name="password" autocomplete="current-password" required><button type="button" data-password-toggle="modal-login-password">Show</button></span></label>
                         <div class="auth-options"><label class="checkbox-label"><input type="checkbox" name="remember"> Remember me</label><a href="login.php">Forgot password?</a></div>
                     </div>
