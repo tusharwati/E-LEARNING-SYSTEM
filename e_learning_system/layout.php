@@ -78,13 +78,25 @@ function render_footer()
                     <div data-auth-fields="login">
                         <label>Email<input type="email" name="email" autocomplete="email" required></label>
                         <label>Password<span class="password-field"><input id="modal-login-password" type="password" name="password" autocomplete="current-password" required><button type="button" data-password-toggle="modal-login-password">Show</button></span></label>
-                        <div class="auth-options"><label class="checkbox-label"><input type="checkbox" name="remember"> Remember me</label><a href="login.php">Forgot password?</a></div>
+                        <div class="auth-options"><label class="checkbox-label"><input type="checkbox" name="remember"> Remember me</label><a href="forgot_password.php" data-auth-forgot>Forgot password?</a></div>
                     </div>
                     <button class="button button-primary auth-submit" type="submit">Log in</button>
                 </form>
                 <div class="social-login"><button type="button" data-social-login="google">Continue with Google</button></div>
                 <div class="auth-divider"><span>or continue with email</span></div>
                 <p class="auth-modal-footnote">Google login activates when OAuth credentials are configured.</p>
+                </div>
+                <div data-auth-view="reset" hidden>
+                    <p class="muted">Please enter the email address for your account.</p>
+                    <form data-auth-reset-form>
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                        <label class="sr-only" for="reset-email">Email address</label>
+                        <input id="reset-email" type="email" name="email" placeholder="Email address" autocomplete="email" required>
+                        <a href="#" data-auth-back-to-login>Back to login</a>
+                        <button class="button button-primary" type="submit">Reset Password</button>
+                    </form>
+                    <div class="auth-modal-message" data-auth-reset-message role="status" hidden></div>
+                </div>
             </section>
         </div>
         <?php endif; ?>

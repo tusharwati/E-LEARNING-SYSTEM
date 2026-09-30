@@ -86,6 +86,30 @@ function send_verification_email($email, $name, $url)
     return $sent;
 }
 
+function password_reset_url($token)
+{
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    $directory = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+    return $scheme . '://' . $host . $directory . '/reset_password.php?token=' . rawurlencode($token);
+}
+
+function send_password_reset_email($email, $name, $url)
+{
+    $subject = 'Reset your LearnSpace password';
+    $body = "Hello " . ($name ?: 'learner') . ",\n\n"
+        . "Use this link to reset your LearnSpace password:\n" . $url . "\n\n"
+        . "This link expires in one hour. If you did not request a reset, you can ignore this email.";
+    $headers = "From: no-reply@learnspace.local\r\n";
+    $sent = @mail($email, $subject, $body, $headers);
+
+    if (is_development_environment()) {
+        error_log('LearnSpace password reset link for ' . $email . ': ' . $url);
+    }
+
+    return $sent;
+}
+
 function safe_return_to($value, $fallback = 'index.php')
 {
     if (!is_string($value) || $value === '' || $value[0] === '/' && substr($value, 0, 2) !== '//') {
