@@ -66,6 +66,7 @@ older database instead of importing the full dump, apply these files in order:
 4. [`phase6_practice.sql`](./phase6_practice.sql)
 5. [`phase7_gamification.sql`](./phase7_gamification.sql)
 6. [`phase11_email_verification.sql`](./phase11_email_verification.sql)
+7. [`phase12_password_reset.sql`](./phase12_password_reset.sql)
 
 ## 3. Project structure
 
@@ -79,6 +80,7 @@ phase5_quiz_system.sql
 phase6_practice.sql
 phase7_gamification.sql
 phase11_email_verification.sql
+phase12_password_reset.sql
 README.md
 PROJECT_GUIDE.md
 e_learning_system/
@@ -99,6 +101,8 @@ The application folder contains:
 | `login.php` | Full-page login fallback |
 | `signup.php` | Full-page signup fallback |
 | `google_auth.php` | Optional real Google OAuth flow |
+| `forgot_password_action.php` | Password reset request endpoint |
+| `reset_password.php` | One-time password reset form |
 | `verify_email.php` | Email verification link endpoint |
 | `logout.php` | Destroys the current session |
 | `courses.php` | Course catalog with search and category filtering |
