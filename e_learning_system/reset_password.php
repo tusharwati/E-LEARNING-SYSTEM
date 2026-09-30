@@ -14,13 +14,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         http_response_code(419);
         exit('Your session has expired. Please go back and try again.');
     }
-    $password = $_POST['password'] ?? '';
-    $confirm_password = $_POST['confirm_password'] ?? '';
-    if (!validate_password($password)) {
-        $error_message = 'Password must be at least 8 characters and include uppercase, lowercase, and a number.';
-    } elseif ($password !== $confirm_password) {
-        $error_message = 'Passwords do not match.';
-    }
 }
 
 if ($token_hash !== '') {
@@ -31,18 +24,26 @@ if ($token_hash !== '') {
     $user_id = $user['id'] ?? null;
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error_message === '') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($user_id === null) {
         $error_message = 'This password reset link is invalid or has expired. Request a new one.';
     } else {
-        $password_hash = password_hash($password, PASSWORD_DEFAULT);
-        $update = $conn->prepare('UPDATE users SET password = ?, password_reset_token = NULL, password_reset_expires = NULL WHERE id = ? AND password_reset_token = ? AND password_reset_expires > NOW()');
-        $update->bind_param('sis', $password_hash, $user_id, $token_hash);
-        if ($update->execute() && $update->affected_rows === 1) {
-            $success = true;
+        $password = $_POST['password'] ?? '';
+        $confirm_password = $_POST['confirm_password'] ?? '';
+        if (!validate_password($password)) {
+            $error_message = 'Password must be at least 8 characters and include uppercase, lowercase, and a number.';
+        } elseif ($password !== $confirm_password) {
+            $error_message = 'Passwords do not match.';
         } else {
-            $error_message = 'This password reset link is invalid or has expired. Request a new one.';
-            $user_id = null;
+            $password_hash = password_hash($password, PASSWORD_DEFAULT);
+            $update = $conn->prepare('UPDATE users SET password = ?, password_reset_token = NULL, password_reset_expires = NULL WHERE id = ? AND password_reset_token = ? AND password_reset_expires > NOW()');
+            $update->bind_param('sis', $password_hash, $user_id, $token_hash);
+            if ($update->execute() && $update->affected_rows === 1) {
+                $success = true;
+            } else {
+                $error_message = 'This password reset link is invalid or has expired. Request a new one.';
+                $user_id = null;
+            }
         }
     }
 }
