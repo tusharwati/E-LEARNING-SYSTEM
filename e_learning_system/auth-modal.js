@@ -6,41 +6,29 @@
 
     var form = modal.querySelector('[data-auth-form]');
     var message = modal.querySelector('[data-auth-message]');
-    var loginTab = modal.querySelector('[data-auth-tab="login"]');
-    var signupTab = modal.querySelector('[data-auth-tab="signup"]');
     var loginFields = modal.querySelector('[data-auth-fields="login"]');
-    var signupFields = modal.querySelector('[data-auth-fields="signup"]');
     var modeInput = form.querySelector('[name="mode"]');
     var returnInput = form.querySelector('[name="return_to"]');
 
-    function setMode(mode) {
-        var signup = mode === 'signup';
-        modeInput.value = mode;
-        loginTab.classList.toggle('is-active', !signup);
-        signupTab.classList.toggle('is-active', signup);
-        loginFields.hidden = signup;
-        signupFields.hidden = !signup;
+    function setMode() {
+        modeInput.value = 'login';
+        loginFields.hidden = false;
         loginFields.querySelectorAll('input').forEach(function (input) {
-            input.required = !signup && input.type !== 'checkbox';
+            input.required = input.type !== 'checkbox';
         });
-        signupFields.querySelectorAll('input').forEach(function (input) {
-            input.required = signup;
-        });
-        modal.querySelector('[data-auth-title]').textContent = signup ? 'Create your account' : 'Welcome back';
-        modal.querySelector('[data-auth-subtitle]').textContent = signup
-            ? 'Save your progress and keep learning with a clear plan.'
-            : 'Log in to continue to your learning destination.';
-        form.querySelector('.auth-submit').textContent = signup ? 'Create account' : 'Log in';
+        modal.querySelector('[data-auth-title]').textContent = 'Welcome back';
+        modal.querySelector('[data-auth-subtitle]').textContent = 'Log in to continue to your learning destination.';
+        form.querySelector('.auth-submit').textContent = 'Log in';
         message.hidden = true;
         message.textContent = '';
     }
 
-    function openModal(returnTo, mode) {
+    function openModal(returnTo) {
         returnInput.value = returnTo || 'index.php';
-        setMode(mode || 'login');
+        setMode();
         modal.hidden = false;
         document.body.classList.add('modal-open');
-        var firstInput = modal.querySelector('[data-auth-fields="' + (mode === 'signup' ? 'signup' : 'login') + '"] input');
+        var firstInput = loginFields.querySelector('input');
         if (firstInput) firstInput.focus();
     }
 
@@ -53,13 +41,11 @@
         var trigger = event.target.closest('[data-auth-open]');
         if (trigger) {
             event.preventDefault();
-            openModal(trigger.getAttribute('data-return-to'), trigger.getAttribute('data-auth-mode'));
+            openModal(trigger.getAttribute('data-return-to'));
         }
         if (event.target.closest('[data-auth-close]') || event.target === modal.querySelector('.auth-modal-backdrop')) {
             closeModal();
         }
-        if (event.target.closest('[data-auth-tab="login"]')) setMode('login');
-        if (event.target.closest('[data-auth-tab="signup"]')) setMode('signup');
         var passwordToggle = event.target.closest('[data-password-toggle]');
         if (passwordToggle) {
             var target = document.getElementById(passwordToggle.getAttribute('data-password-toggle'));

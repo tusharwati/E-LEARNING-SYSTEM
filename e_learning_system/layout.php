@@ -30,7 +30,6 @@ function render_header($title, $active = '')
                     <a href="#" data-auth-open data-return-to="dashboard.php">Dashboard</a>
                     <a href="#" data-auth-open data-return-to="profile.php">Profile</a>
                     <a href="#" data-auth-open data-return-to="dashboard.php">Log in</a>
-                    <a class="button button-primary" href="#" data-auth-open data-auth-mode="signup" data-return-to="dashboard.php">Create account</a>
                 <?php endif; ?>
             </nav>
         </header>
@@ -69,10 +68,6 @@ function render_footer()
             <section class="auth-modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
                 <button class="auth-modal-close" type="button" aria-label="Close" data-auth-close>&times;</button>
                 <div class="auth-modal-brand">LearnSpace</div>
-                <div class="auth-tabs" role="tablist">
-                    <button type="button" class="auth-tab is-active" data-auth-tab="login">Log in</button>
-                    <button type="button" class="auth-tab" data-auth-tab="signup">Sign up</button>
-                </div>
                 <h2 id="auth-modal-title" data-auth-title>Welcome back</h2>
                 <p class="muted" data-auth-subtitle>Log in to continue to your learning destination.</p>
                 <div class="auth-modal-message" data-auth-message hidden></div>
@@ -84,12 +79,6 @@ function render_footer()
                         <label>Email or username<input type="email" name="email" autocomplete="email" required></label>
                         <label>Password<span class="password-field"><input id="modal-login-password" type="password" name="password" autocomplete="current-password" required><button type="button" data-password-toggle="modal-login-password">Show</button></span></label>
                         <div class="auth-options"><label class="checkbox-label"><input type="checkbox" name="remember"> Remember me</label><a href="login.php">Forgot password?</a></div>
-                    </div>
-                    <div data-auth-fields="signup" hidden>
-                        <label>Name<input type="text" name="name" autocomplete="name"></label>
-                        <label>Email<input type="email" name="signup_email" autocomplete="email"></label>
-                        <label>Password<span class="password-field"><input id="modal-signup-password" type="password" name="signup_password" autocomplete="new-password"><button type="button" data-password-toggle="modal-signup-password">Show</button></span></label>
-                        <label>Confirm password<span class="password-field"><input id="modal-confirm-password" type="password" name="confirm_password" autocomplete="new-password"><button type="button" data-password-toggle="modal-confirm-password">Show</button></span></label>
                     </div>
                     <button class="button button-primary auth-submit" type="submit">Log in</button>
                 </form>

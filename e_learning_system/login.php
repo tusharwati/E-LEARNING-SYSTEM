@@ -72,6 +72,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
             <button class="button button-primary" type="submit">Log in</button>
         </form>
-        <p class="muted">New to LearnSpace? <a href="signup.php?return_to=<?= rawurlencode($return_to) ?>">Create an account</a></p>
     </main>
 </body></html>
