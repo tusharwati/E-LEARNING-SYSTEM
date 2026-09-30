@@ -343,9 +343,12 @@ CREATE TABLE `users` (
   `email_verified` tinyint(1) NOT NULL DEFAULT 0,
   `verification_token` varchar(255) DEFAULT NULL,
   `verification_expires` datetime DEFAULT NULL,
+  `password_reset_token` char(64) DEFAULT NULL,
+  `password_reset_expires` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`),
-  UNIQUE KEY `users_verification_token_unique` (`verification_token`)
+  UNIQUE KEY `users_verification_token_unique` (`verification_token`),
+  UNIQUE KEY `users_password_reset_token_unique` (`password_reset_token`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `course_enrollments` (
