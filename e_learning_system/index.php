@@ -23,7 +23,7 @@ render_header('Explore courses');
     <div class="hero-panel">
         <span class="badge">Open learning library</span>
         <strong><?= (int) $result->num_rows ?> courses</strong>
-        <span class="muted">Start browsing freely. Create an account when you are ready to learn.</span>
+        <span class="muted">Start browsing freely, then log in when you are ready to learn.</span>
     </div>
 </section>
 
