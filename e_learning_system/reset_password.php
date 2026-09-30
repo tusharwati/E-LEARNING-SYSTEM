@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($token_hash !== '') {
-    $lookup = $conn->prepare('SELECT id FROM users WHERE password_reset_token = ? AND password_reset_expires > NOW()');
+    $lookup = $conn->prepare('SELECT id FROM users WHERE password_reset_token = ? AND password_reset_expires > UTC_TIMESTAMP()');
     $lookup->bind_param('s', $token_hash);
     $lookup->execute();
     $user = $lookup->get_result()->fetch_assoc();
@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error_message = 'Passwords do not match.';
         } else {
             $password_hash = password_hash($password, PASSWORD_DEFAULT);
-            $update = $conn->prepare('UPDATE users SET password = ?, password_reset_token = NULL, password_reset_expires = NULL WHERE id = ? AND password_reset_token = ? AND password_reset_expires > NOW()');
+            $update = $conn->prepare('UPDATE users SET password = ?, password_reset_token = NULL, password_reset_expires = NULL WHERE id = ? AND password_reset_token = ? AND password_reset_expires > UTC_TIMESTAMP()');
             $update->bind_param('sis', $password_hash, $user_id, $token_hash);
             if ($update->execute() && $update->affected_rows === 1) {
                 $success = true;

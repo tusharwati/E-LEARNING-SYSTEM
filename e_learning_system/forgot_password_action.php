@@ -36,9 +36,8 @@ $user = $lookup->get_result()->fetch_assoc();
 if ($user) {
     $token = bin2hex(random_bytes(32));
     $token_hash = hash('sha256', $token);
-    $expires = date('Y-m-d H:i:s', time() + 3600);
-    $update = $conn->prepare('UPDATE users SET password_reset_token = ?, password_reset_expires = ? WHERE id = ?');
-    $update->bind_param('ssi', $token_hash, $expires, $user['id']);
+    $update = $conn->prepare('UPDATE users SET password_reset_token = ?, password_reset_expires = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE id = ?');
+    $update->bind_param('si', $token_hash, $user['id']);
     if (!$update->execute()) {
         http_response_code(500);
         echo json_encode(['success' => false, 'message' => 'Unable to request a password reset. Please try again.']);
