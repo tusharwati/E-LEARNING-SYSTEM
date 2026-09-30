@@ -97,7 +97,7 @@ The application folder contains:
 | `db_config.php` | MySQL connection |
 | `auth.php` | Sessions, CSRF, password rules, email normalization, verification, and access guards |
 | `auth_action.php` | JSON endpoint used by the login/signup modal |
-| `auth-modal.js` | Opens the modal, switches tabs, submits auth forms, and handles inline responses |
+| `auth-modal.js` | Opens the login/reset modal and handles login and reset requests |
 | `login.php` | Full-page login fallback |
 | `signup.php` | Full-page signup fallback |
 | `google_auth.php` | Optional real Google OAuth flow |

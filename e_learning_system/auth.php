@@ -135,7 +135,7 @@ function require_login($return_to = null)
     $return_to = safe_return_to($return_to ?: $_SERVER['REQUEST_URI']);
     $_SESSION['auth_message'] = $needs_verification
         ? 'Verify your email address to continue learning.'
-        : 'Create an account to continue learning.';
+        : 'Log in to continue learning.';
     header('Location: login.php?return_to=' . rawurlencode($return_to));
     exit;
 }
