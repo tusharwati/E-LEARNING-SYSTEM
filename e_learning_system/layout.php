@@ -69,6 +69,7 @@ function render_footer()
                 <button class="auth-modal-close" type="button" aria-label="Close" data-auth-close>&times;</button>
                 <div class="auth-modal-brand">LearnSpace</div>
                 <h2 id="auth-modal-title" data-auth-title>Welcome back</h2>
+                <div data-auth-view="login">
                 <p class="muted" data-auth-subtitle>Log in to continue to your learning destination.</p>
                 <div class="auth-modal-message" data-auth-message hidden></div>
                 <form data-auth-form>
