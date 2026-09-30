@@ -6,18 +6,31 @@ include __DIR__ . '/db_config.php';
 $error_message = '';
 $return_to = safe_return_to($_GET['return_to'] ?? $_POST['return_to'] ?? 'index.php');
 $auth_message = $_SESSION['auth_message'] ?? '';
+$verification_url = $_SESSION['verification_url'] ?? '';
 unset($_SESSION['auth_message']);
+unset($_SESSION['verification_url']);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_valid_csrf();
-    $email = trim($_POST['email'] ?? '');
+    $email = normalize_email($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
-    $stmt = $conn->prepare("SELECT id, password, role FROM users WHERE email = ?");
-    $stmt->bind_param("s", $email);
-    $stmt->execute();
-    $row = $stmt->get_result()->fetch_assoc();
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error_message = 'Please enter a valid email address.';
+    } elseif ($password === '') {
+        $error_message = 'Password is required.';
+    }
+    $stmt = $conn->prepare("SELECT id, password, role, email_verified FROM users WHERE email = ?");
+    if ($error_message === '') {
+        $stmt->bind_param("s", $email);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+    } else {
+        $row = null;
+    }
     $valid = $row && password_verify($password, $row['password']);
     $legacy = $row && !$valid && !password_get_info($row['password'])['algo'] && hash_equals($row['password'], $password);
-    if ($valid || $legacy) {
+    if (($valid || $legacy) && (int) ($row['email_verified'] ?? 0) !== 1) {
+        $error_message = 'Please verify your email address before logging in.';
+    } elseif ($valid || $legacy) {
         if ($legacy) {
             $hash = password_hash($password, PASSWORD_DEFAULT);
             $upgrade = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
@@ -27,10 +40,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int) $row['id'];
         $_SESSION['role'] = $row['role'] ?? 'student';
+        $_SESSION['email_verified'] = true;
         header('Location: ' . $return_to);
         exit;
     }
-    $error_message = 'Invalid email or password.';
+    if ($error_message === '') {
+        $error_message = 'Invalid email or password.';
+    }
 }
 ?>
 <!doctype html>
@@ -42,6 +58,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <h1>Continue learning.</h1>
         <p class="muted">Log in to access your courses, progress, quizzes, and practice.</p>
         <?php if ($auth_message): ?><div class="notice"><?= htmlspecialchars($auth_message) ?></div><?php endif; ?>
+        <?php if ($verification_url && is_development_environment()): ?>
+            <div class="verification-notice">
+                <span class="verification-icon" aria-hidden="true">✓</span>
+                <div><strong>Development verification link ready</strong><span>SMTP is not configured locally. Use this link to activate your account.</span><a href="<?= htmlspecialchars($verification_url) ?>">Verify email address</a></div>
+            </div>
+        <?php endif; ?>
         <?php if ($error_message): ?><div class="error-message"><?= htmlspecialchars($error_message) ?></div><?php endif; ?>
         <form method="post">
             <input type="hidden" name="return_to" value="<?= htmlspecialchars($return_to) ?>">

@@ -2,7 +2,7 @@
 
 function render_header($title, $active = '')
 {
-    $user_is_logged_in = isset($_SESSION['user_id']);
+    $user_is_logged_in = isset($_SESSION['user_id']) && !empty($_SESSION['email_verified']);
     ?>
     <!DOCTYPE html>
     <html lang="en">
@@ -54,7 +54,7 @@ function render_header($title, $active = '')
 
 function render_footer()
 {
-    $user_is_logged_in = isset($_SESSION['user_id']);
+    $user_is_logged_in = isset($_SESSION['user_id']) && !empty($_SESSION['email_verified']);
     ?>
             </main>
         </div>
@@ -93,9 +93,9 @@ function render_footer()
                     </div>
                     <button class="button button-primary auth-submit" type="submit">Log in</button>
                 </form>
-                <div class="social-login"><button type="button" disabled data-social-login>Continue with Google</button><button type="button" disabled data-social-login>Continue with Microsoft</button></div>
+                <div class="social-login"><button type="button" data-social-login="google">Continue with Google</button></div>
                 <div class="auth-divider"><span>or continue with email</span></div>
-                <p class="auth-modal-footnote">Social login coming soon. Email login is available now.</p>
+                <p class="auth-modal-footnote">Google login activates when OAuth credentials are configured.</p>
             </section>
         </div>
         <?php endif; ?>

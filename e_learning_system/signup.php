@@ -7,21 +7,43 @@ $error_message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_valid_csrf();
     $name = trim($_POST['name'] ?? '');
-    $email = trim($_POST['email'] ?? '');
+    $email = normalize_email($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
-    if ($name === '' || strlen($name) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error_message = 'Enter a valid name and email address.';
+    if ($name === '') {
+        $error_message = 'Name is required.';
+    } elseif (strlen($name) > 100) {
+        $error_message = 'Name must be 100 characters or fewer.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error_message = 'Please enter a valid email address.';
     } elseif (!validate_password($password)) {
         $error_message = 'Password must be at least 8 characters and include uppercase, lowercase, and a number.';
     } else {
-        $hash = password_hash($password, PASSWORD_DEFAULT);
-        $stmt = $conn->prepare("INSERT INTO users (name, email, password) VALUES (?, ?, ?)");
-        $stmt->bind_param("sss", $name, $email, $hash);
-        if ($stmt->execute()) {
+        $existing = $conn->prepare("SELECT id FROM users WHERE email = ?");
+        $existing->bind_param("s", $email);
+        $existing->execute();
+        if ($existing->get_result()->fetch_assoc()) {
+            $error_message = 'An account with that email already exists.';
+        } else {
+            $hash = password_hash($password, PASSWORD_DEFAULT);
+            $token = bin2hex(random_bytes(32));
+            $token_hash = hash('sha256', $token);
+            $expires = date('Y-m-d H:i:s', time() + 86400);
+            $stmt = $conn->prepare("INSERT INTO users (name, email, password, email_verified, verification_token, verification_expires) VALUES (?, ?, ?, 0, ?, ?)");
+            $stmt->bind_param("sssss", $name, $email, $hash, $token_hash, $expires);
+        }
+        if ($error_message === '' && $stmt->execute()) {
+            $url = verification_url($token);
+            send_verification_email($email, $name, $url);
+            $_SESSION['auth_message'] = 'Account created. Check your email to verify your account before logging in.';
+            if (is_development_environment()) {
+                $_SESSION['verification_url'] = $url;
+            }
             header('Location: login.php?return_to=' . rawurlencode($return_to));
             exit;
         }
-        $error_message = $stmt->errno === 1062 ? 'An account with that email already exists.' : 'Unable to create the account. Please try again.';
+        if ($error_message === '') {
+            $error_message = $stmt->errno === 1062 ? 'An account with that email already exists.' : 'Unable to create the account. Please try again.';
+        }
     }
 }
 ?>

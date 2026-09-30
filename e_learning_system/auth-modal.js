@@ -66,11 +66,26 @@
             target.type = target.type === 'password' ? 'text' : 'password';
             passwordToggle.textContent = target.type === 'password' ? 'Show' : 'Hide';
         }
-        if (event.target.closest('[data-social-login]')) {
+        var socialButton = event.target.closest('[data-social-login="google"]');
+        if (socialButton) {
             event.preventDefault();
-            message.hidden = false;
-            message.className = 'auth-modal-message notice';
-            message.textContent = 'Social login coming soon.';
+            socialButton.disabled = true;
+            fetch('google_auth.php?return_to=' + encodeURIComponent(returnInput.value), {
+                credentials: 'same-origin',
+            }).then(function (response) {
+                return response.json().then(function (body) {
+                    if (!response.ok) throw new Error(body.message || 'Google login could not be started.');
+                    return body;
+                });
+            }).then(function (body) {
+                if (body && body.redirect) window.location.href = body.redirect;
+                socialButton.disabled = false;
+            }).catch(function (error) {
+                message.hidden = false;
+                message.className = 'auth-modal-message error-message';
+                message.textContent = error.message;
+                socialButton.disabled = false;
+            });
         }
     });
 
@@ -92,7 +107,22 @@
                 });
             })
             .then(function (body) {
-                window.location.href = body.redirect;
+                if (body.redirect) {
+                    window.location.href = body.redirect;
+                    return;
+                }
+                message.hidden = false;
+                message.className = 'auth-modal-message notice';
+                message.textContent = body.message || 'Please check your email to continue.';
+                if (body.verification_url) {
+                    var link = document.createElement('a');
+                    link.href = body.verification_url;
+                    link.textContent = 'Open development verification link';
+                    link.className = 'auth-verification-link';
+                    message.appendChild(document.createElement('br'));
+                    message.appendChild(link);
+                }
+                submit.disabled = false;
             })
             .catch(function (error) {
                 message.hidden = false;

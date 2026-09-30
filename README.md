@@ -55,6 +55,14 @@ How to Run the Project :
   http://localhost/E-LEARNING-SYSTEM/e_learning_system/
 
 Visitors can browse the homepage, course catalog, course previews, and preparation categories without an account. Signup or login is requested only when starting a lesson, attempting a quiz, or opening the dashboard/profile. After authentication, the visitor is returned to the page they originally requested.
+
+Authentication modal:
+  Protected actions open an on-page login/signup modal. Full-page login.php and signup.php routes remain available as fallbacks.
+  Email/password authentication uses CSRF validation, password hashing, password verification, and temporary legacy plaintext-password upgrades.
+  Signup normalizes and validates email addresses server-side, checks uniqueness with prepared statements, and requires email verification before protected features can be used. Apply `phase11_email_verification.sql` to an existing database; new accounts receive a 24-hour verification link. On local development without SMTP, the link is logged and shown in the signup response for testing.
+  Google OAuth activates when the Apache/PHP environment provides GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Register the callback URL as:
+  http://localhost/E-LEARNING-SYSTEM.worktrees/run-locally-setup/e_learning_system/google_auth.php
+  Without those credentials, the modal displays "Google login setup required." and does not fake social authentication.
 OUTPUTS :
 <img width="917" height="581" alt="Screenshot (208)" src="https://github.com/user-attachments/assets/e53b4cf0-0ae4-4fee-a142-1176975f8c8c" />
 <img width="1327" height="604" alt="Screenshot (209)" src="https://github.com/user-attachments/assets/dc8894a0-6eb3-4b5b-a942-cb033c58adc9" />

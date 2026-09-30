@@ -47,6 +47,45 @@ function validate_password($password)
         && preg_match('/\d/', $password);
 }
 
+function normalize_email($email)
+{
+    return strtolower(trim((string) $email));
+}
+
+function is_development_environment()
+{
+    $environment = getenv('APP_ENV');
+    if ($environment !== false) {
+        return strtolower($environment) !== 'production';
+    }
+
+    return in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost', '127.0.0.1'], true);
+}
+
+function verification_url($token)
+{
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    $directory = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+    return $scheme . '://' . $host . $directory . '/verify_email.php?token=' . rawurlencode($token);
+}
+
+function send_verification_email($email, $name, $url)
+{
+    $subject = 'Verify your LearnSpace email address';
+    $body = "Hello " . $name . ",\n\n"
+        . "Verify your email address to activate your LearnSpace account:\n" . $url . "\n\n"
+        . "This link expires in 24 hours.";
+    $headers = "From: no-reply@learnspace.local\r\n";
+    $sent = @mail($email, $subject, $body, $headers);
+
+    if (is_development_environment()) {
+        error_log('LearnSpace verification link for ' . $email . ': ' . $url);
+    }
+
+    return $sent;
+}
+
 function safe_return_to($value, $fallback = 'index.php')
 {
     if (!is_string($value) || $value === '' || $value[0] === '/' && substr($value, 0, 2) !== '//') {
@@ -63,12 +102,16 @@ function safe_return_to($value, $fallback = 'index.php')
 
 function require_login($return_to = null)
 {
-    if (isset($_SESSION['user_id'])) {
+    if (isset($_SESSION['user_id']) && !empty($_SESSION['email_verified'])) {
         return;
     }
 
+    $needs_verification = isset($_SESSION['user_id']);
+    unset($_SESSION['user_id'], $_SESSION['role'], $_SESSION['email_verified']);
     $return_to = safe_return_to($return_to ?: $_SERVER['REQUEST_URI']);
-    $_SESSION['auth_message'] = 'Create an account to continue learning.';
+    $_SESSION['auth_message'] = $needs_verification
+        ? 'Verify your email address to continue learning.'
+        : 'Create an account to continue learning.';
     header('Location: login.php?return_to=' . rawurlencode($return_to));
     exit;
 }

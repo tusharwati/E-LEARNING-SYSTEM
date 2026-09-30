@@ -340,8 +340,12 @@ CREATE TABLE `users` (
   `email` varchar(100) DEFAULT NULL,
   `password` varchar(255) DEFAULT NULL,
   `role` enum('student','admin') NOT NULL DEFAULT 'student',
+  `email_verified` tinyint(1) NOT NULL DEFAULT 0,
+  `verification_token` varchar(255) DEFAULT NULL,
+  `verification_expires` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `email` (`email`)
+  UNIQUE KEY `email` (`email`),
+  UNIQUE KEY `users_verification_token_unique` (`verification_token`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `course_enrollments` (
@@ -366,13 +370,13 @@ CREATE TABLE `lesson_progress` (
 -- Dumping data for table `users`
 --
 
-INSERT INTO `users` (`id`, `name`, `email`, `password`) VALUES
-(9, 'John Doe', 'john@gmail.com', 'John@123'),
-(10, 'Alice Smith', 'alice@example.com', 'password123'),
-(11, 'rahul', 'rahul@gmail.com', 'Rahul@123'),
-(12, 'Aman', 'Aman@gmail.com', 'Aman@123'),
-(14, 'sundar Madavi', 'sundar@gmail.com', 'Sundar@123'),
-(16, 'Tushar Watti', 'tushar@gmail.com', 'Tushar@123');
+INSERT INTO `users` (`id`, `name`, `email`, `password`, `email_verified`) VALUES
+(9, 'John Doe', 'john@gmail.com', 'John@123', 1),
+(10, 'Alice Smith', 'alice@example.com', 'password123', 1),
+(11, 'rahul', 'rahul@gmail.com', 'Rahul@123', 1),
+(12, 'Aman', 'Aman@gmail.com', 'Aman@123', 1),
+(14, 'sundar Madavi', 'sundar@gmail.com', 'Sundar@123', 1),
+(16, 'Tushar Watti', 'tushar@gmail.com', 'Tushar@123', 1);
 
 CREATE TABLE `daily_challenges` (
   `id` int NOT NULL AUTO_INCREMENT,
