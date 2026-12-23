@@ -124,7 +124,7 @@ function safe_return_to($value, $fallback = 'index.php')
     return ltrim($value, '/');
 }
 
-function require_login($return_to = null)
+function require_login($return_to = null, $login_page = 'login.php')
 {
     if (isset($_SESSION['user_id']) && !empty($_SESSION['email_verified'])) {
         return;
@@ -136,7 +136,7 @@ function require_login($return_to = null)
     $_SESSION['auth_message'] = $needs_verification
         ? 'Verify your email address to continue learning.'
         : 'Log in to continue learning.';
-    header('Location: login.php?return_to=' . rawurlencode($return_to));
+    header('Location: ' . $login_page . '?return_to=' . rawurlencode($return_to));
     exit;
 }
 
@@ -148,4 +148,71 @@ function protected_url($path)
 function is_admin()
 {
     return isset($_SESSION['role']) && $_SESSION['role'] === 'admin';
+}
+
+function require_admin($conn = null, $return_to = 'admin.php')
+{
+    require_login($return_to, 'admin_login.php');
+
+    if ($conn instanceof mysqli) {
+        $stmt = $conn->prepare("SELECT role FROM users WHERE id = ? LIMIT 1");
+        $stmt->bind_param("i", $_SESSION['user_id']);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        if ($row) {
+            $_SESSION['role'] = $row['role'];
+        }
+    }
+
+    if (!is_admin()) {
+        http_response_code(403);
+        if (function_exists('render_header') && function_exists('render_footer')) {
+            render_header('Access denied');
+            echo '<section class="panel"><span class="eyebrow">Restricted</span><h1>Access denied</h1><p class="muted">You need an administrator account to access this page.</p><div class="actions"><a class="button button-primary" href="dashboard.php">Back to dashboard</a></div></section>';
+            render_footer();
+            exit;
+        }
+        exit('Access denied. Administrator account required.');
+    }
+}
+
+function set_flash($key, $message, $type = 'success')
+{
+    $_SESSION['flash_' . $key] = [
+        'message' => (string) $message,
+        'type' => $type === 'error' ? 'error' : 'success',
+    ];
+}
+
+function get_flash($key)
+{
+    $full_key = 'flash_' . $key;
+    if (!isset($_SESSION[$full_key])) {
+        return null;
+    }
+    $flash = $_SESSION[$full_key];
+    unset($_SESSION[$full_key]);
+    return $flash;
+}
+
+function is_safe_url($url)
+{
+    if ($url === '') {
+        return true;
+    }
+    $parsed = parse_url($url);
+    if ($parsed === false) {
+        return false;
+    }
+    if (!isset($parsed['scheme'])) {
+        return strpos($url, '//') !== 0 && strpos($url, ':') === false;
+    }
+    return in_array(strtolower($parsed['scheme']), ['http', 'https'], true);
+}
+
+function slugify_label($value)
+{
+    $slug = strtolower(trim((string) $value));
+    $slug = preg_replace('/[^a-z0-9]+/', '-', $slug);
+    return trim((string) $slug, '-');
 }

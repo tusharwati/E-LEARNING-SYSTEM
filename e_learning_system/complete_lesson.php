@@ -2,6 +2,7 @@
 include __DIR__ . '/auth.php';
 start_secure_session();
 include __DIR__ . '/db_config.php';
+include __DIR__ . '/certificates.php';
 require_login('index.php');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -32,6 +33,8 @@ $stmt = $conn->prepare(
 );
 $stmt->bind_param("ii", $_SESSION['user_id'], $lesson_id);
 $stmt->execute();
+
+issue_certificate_if_eligible($conn, (int) $_SESSION['user_id'], (int) $lesson['course_id']);
 
 header('Location: lesson.php?id=' . $lesson_id);
 exit;

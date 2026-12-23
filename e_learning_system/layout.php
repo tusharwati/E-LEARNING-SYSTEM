@@ -43,6 +43,11 @@ function render_header($title, $active = '')
                     <a class="<?= $active === 'problems' ? 'is-active' : '' ?>" href="practice.php">Problems</a>
                     <a class="<?= $active === 'challenge' ? 'is-active' : '' ?>" href="daily_challenge.php">Daily challenge</a>
                     <a class="<?= $active === 'leaderboard' ? 'is-active' : '' ?>" href="leaderboard.php">Leaderboard</a>
+                    <a class="<?= $active === 'certificates' ? 'is-active' : '' ?>" href="certificates_list.php">Certificates</a>
+                    <?php if (is_admin()): ?>
+                        <p class="sidebar-label">Admin</p>
+                        <a class="<?= $active === 'admin' ? 'is-active' : '' ?>" href="admin.php">Admin dashboard</a>
+                    <?php endif; ?>
                     <p class="sidebar-label">Account</p>
                     <a class="<?= $active === 'profile' ? 'is-active' : '' ?>" href="profile.php">Profile settings</a>
                 </aside>

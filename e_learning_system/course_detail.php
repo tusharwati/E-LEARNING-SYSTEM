@@ -3,6 +3,7 @@ include __DIR__ . '/auth.php';
 start_secure_session();
 include __DIR__ . '/db_config.php';
 include __DIR__ . '/layout.php';
+include __DIR__ . '/certificates.php';
 $course_id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$course_id || $course_id < 1) { http_response_code(400); exit('Invalid course.'); }
 $stmt = $conn->prepare("SELECT * FROM courses WHERE id = ?");
@@ -24,11 +25,13 @@ $first_stmt->execute();
 $first_row = $first_stmt->get_result()->fetch_assoc();
 $first_lesson_id = $first_row ? (int) $first_row['id'] : null;
 $enrolled = false;
+$course_certificate = null;
 if (isset($_SESSION['user_id'])) {
     $enroll_stmt = $conn->prepare("SELECT id FROM course_enrollments WHERE user_id = ? AND course_id = ?");
     $enroll_stmt->bind_param("ii", $_SESSION['user_id'], $course_id);
     $enroll_stmt->execute();
     $enrolled = $enroll_stmt->get_result()->num_rows > 0;
+    $course_certificate = issue_certificate_if_eligible($conn, (int) $_SESSION['user_id'], $course_id);
 }
 render_header($course['title'], isset($_SESSION['user_id']) ? 'courses' : '');
 ?>
@@ -37,9 +40,10 @@ render_header($course['title'], isset($_SESSION['user_id']) ? 'courses' : '');
         <div class="tag-row"><?php while ($category = $categories->fetch_assoc()): ?><span class="badge"><?= htmlspecialchars($category['name']) ?></span><?php endwhile; ?></div>
         <h1><?= htmlspecialchars($course['title']) ?></h1>
         <p class="lead"><?= htmlspecialchars($course['description']) ?></p>
-        <?php if ($enrolled): ?><p class="success-text">You are enrolled in this course.</p><?php endif; ?>
+        <?php if ($course_certificate): ?><p class="success-text">Course completed! Your certificate is ready.</p><?php elseif ($enrolled): ?><p class="success-text">You are enrolled in this course.</p><?php endif; ?>
         <div class="actions">
             <?php if ($first_lesson_id !== null): $start_url = 'lesson.php?id=' . $first_lesson_id; ?><a class="button button-primary" href="<?= htmlspecialchars(isset($_SESSION['user_id']) ? $start_url : '#') ?>" <?= isset($_SESSION['user_id']) ? '' : 'data-auth-open data-return-to="' . htmlspecialchars($start_url) . '"' ?>>Start learning</a><?php endif; ?>
+            <?php if ($course_certificate): ?><a class="button button-secondary" href="certificate.php?id=<?= (int) $course_certificate['id'] ?>">View certificate</a><?php endif; ?>
             <?php if (isset($_SESSION['user_id']) && !$enrolled): ?><form action="enroll.php" method="post"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>"><input type="hidden" name="course_id" value="<?= $course_id ?>"><button class="button button-secondary" type="submit">Enroll in course</button></form><?php elseif (!isset($_SESSION['user_id'])): ?><a class="button button-secondary" href="#" data-auth-open data-return-to="course_detail.php?id=<?= $course_id ?>">Enroll in course</a><?php endif; ?>
         </div>
     </div>

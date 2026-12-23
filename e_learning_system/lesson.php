@@ -3,6 +3,7 @@ include __DIR__ . '/auth.php';
 start_secure_session();
 include __DIR__ . '/db_config.php';
 include __DIR__ . '/layout.php';
+include __DIR__ . '/certificates.php';
 $lesson_id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 require_login('lesson.php?id=' . (int) $lesson_id);
 if (!$lesson_id || $lesson_id < 1) { http_response_code(400); exit('Invalid lesson.'); }
@@ -15,6 +16,7 @@ $progress_stmt = $conn->prepare("SELECT completed_at FROM lesson_progress WHERE 
 $progress_stmt->bind_param("ii", $_SESSION['user_id'], $lesson_id);
 $progress_stmt->execute();
 $completed = $progress_stmt->get_result()->num_rows > 0;
+$course_certificate = $completed ? issue_certificate_if_eligible($conn, (int) $_SESSION['user_id'], (int) $lesson['course_id']) : null;
 $note_path = trim($lesson['file_path'] ?? '');
 render_header($lesson['title'], 'courses');
 ?>
@@ -24,6 +26,6 @@ render_header($lesson['title'], 'courses');
         <section class="panel video-panel"><div class="video-placeholder"><iframe src="<?= htmlspecialchars($lesson['video_url']) ?>" title="<?= htmlspecialchars($lesson['title']) ?>" allowfullscreen></iframe></div></section>
         <section class="panel"><span class="eyebrow">Lesson notes</span><h2>Key ideas</h2><p><?= nl2br(htmlspecialchars($lesson['content'])) ?></p><?php if ($note_path): ?><a class="button button-secondary" href="<?= htmlspecialchars($note_path) ?>" download>Download notes</a><?php endif; ?></section>
     </main>
-    <aside class="lesson-sidebar panel"><span class="badge"><?= $completed ? 'Completed' : 'In progress' ?></span><h2>Keep your momentum</h2><p class="muted">Finish this lesson to keep your course progress up to date.</p><?php if (!$completed): ?><form action="complete_lesson.php" method="post"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>"><input type="hidden" name="lesson_id" value="<?= (int) $lesson_id ?>"><button class="button button-primary" type="submit">Mark lesson complete</button></form><?php else: ?><p class="success-text">Lesson completed successfully.</p><?php endif; ?></aside>
+    <aside class="lesson-sidebar panel"><span class="badge"><?= $completed ? 'Completed' : 'In progress' ?></span><h2>Keep your momentum</h2><p class="muted">Finish this lesson to keep your course progress up to date.</p><?php if (!$completed): ?><form action="complete_lesson.php" method="post"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>"><input type="hidden" name="lesson_id" value="<?= (int) $lesson_id ?>"><button class="button button-primary" type="submit">Mark lesson complete</button></form><?php else: ?><p class="success-text">Lesson completed successfully.</p><?php if ($course_certificate): ?><a class="button button-secondary" href="certificate.php?id=<?= (int) $course_certificate['id'] ?>">View certificate</a><?php endif; ?><?php endif; ?></aside>
 </div>
 <?php render_footer(); ?>
