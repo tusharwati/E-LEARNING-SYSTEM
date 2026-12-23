@@ -36,20 +36,32 @@ function render_header($title, $active = '')
         <div class="page-layout">
             <?php if ($user_is_logged_in): ?>
                 <aside class="sidebar">
-                    <p class="sidebar-label">Workspace</p>
-                    <a class="<?= $active === 'dashboard' ? 'is-active' : '' ?>" href="dashboard.php">Overview</a>
-                    <a class="<?= $active === 'courses' ? 'is-active' : '' ?>" href="courses.php">Courses</a>
-                    <a class="<?= $active === 'practice' ? 'is-active' : '' ?>" href="quiz_list.php">Practice & quizzes</a>
-                    <a class="<?= $active === 'problems' ? 'is-active' : '' ?>" href="practice.php">Problems</a>
-                    <a class="<?= $active === 'challenge' ? 'is-active' : '' ?>" href="daily_challenge.php">Daily challenge</a>
-                    <a class="<?= $active === 'leaderboard' ? 'is-active' : '' ?>" href="leaderboard.php">Leaderboard</a>
-                    <a class="<?= $active === 'certificates' ? 'is-active' : '' ?>" href="certificates_list.php">Certificates</a>
                     <?php if (is_admin()): ?>
                         <p class="sidebar-label">Admin</p>
                         <a class="<?= $active === 'admin' ? 'is-active' : '' ?>" href="admin.php">Admin dashboard</a>
+                        <a href="admin_users.php">User Management</a>
+                        <a href="admin_courses.php">Course Management</a>
+                        <a href="admin_resources.php">Notes &amp; Resources</a>
+                        <a href="admin_quizzes.php">Quiz Management</a>
+                        <a href="admin_enrollments.php">Enrollments</a>
+                        <a href="admin_progress.php">Learner Progress</a>
+                        <a href="admin_feedback.php">Feedback</a>
+                        <a href="admin_reports.php">Reports</a>
+                        <p class="sidebar-label">Account</p>
+                        <a class="<?= $active === 'profile' ? 'is-active' : '' ?>" href="profile.php">Profile settings</a>
+                        <a href="logout.php">Logout</a>
+                    <?php else: ?>
+                        <p class="sidebar-label">Workspace</p>
+                        <a class="<?= $active === 'dashboard' ? 'is-active' : '' ?>" href="dashboard.php">Overview</a>
+                        <a class="<?= $active === 'courses' ? 'is-active' : '' ?>" href="courses.php">Courses</a>
+                        <a class="<?= $active === 'practice' ? 'is-active' : '' ?>" href="quiz_list.php">Practice & quizzes</a>
+                        <a class="<?= $active === 'problems' ? 'is-active' : '' ?>" href="practice.php">Problems</a>
+                        <a class="<?= $active === 'challenge' ? 'is-active' : '' ?>" href="daily_challenge.php">Daily challenge</a>
+                        <a class="<?= $active === 'leaderboard' ? 'is-active' : '' ?>" href="leaderboard.php">Leaderboard</a>
+                        <a class="<?= $active === 'certificates' ? 'is-active' : '' ?>" href="certificates_list.php">Certificates</a>
+                        <p class="sidebar-label">Account</p>
+                        <a class="<?= $active === 'profile' ? 'is-active' : '' ?>" href="profile.php">Profile settings</a>
                     <?php endif; ?>
-                    <p class="sidebar-label">Account</p>
-                    <a class="<?= $active === 'profile' ? 'is-active' : '' ?>" href="profile.php">Profile settings</a>
                 </aside>
             <?php endif; ?>
             <main class="page-content<?= $user_is_logged_in ? '' : ' page-content-public' ?>">

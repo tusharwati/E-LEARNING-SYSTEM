@@ -270,8 +270,6 @@ render_header('Manage Notes & Resources', 'admin');
     <p>Upload PDF notes, associate them with a course or lecture, and manage existing resources.</p>
 </div>
 
-<?php render_admin_navigation('resources'); ?>
-
 <?php if ($flash): ?>
     <div class="<?= $flash['type'] === 'error' ? 'error-message' : 'notice' ?>" role="status">
         <?= htmlspecialchars($flash['message']) ?>

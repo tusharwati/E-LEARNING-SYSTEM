@@ -201,7 +201,7 @@ function is_admin()
 
 function require_admin($conn = null, $return_to = 'admin.php')
 {
-    require_login($return_to, 'admin_login.php', $conn);
+    require_login($return_to, 'login.php', $conn);
 
     if (!($conn instanceof mysqli)) {
         http_response_code(403);
@@ -222,7 +222,7 @@ function require_admin($conn = null, $return_to = 'admin.php')
     ) {
         unset($_SESSION['user_id'], $_SESSION['role'], $_SESSION['email_verified']);
         $_SESSION['auth_message'] = 'Your administrator account is unavailable. Please log in again.';
-        header('Location: admin_login.php?return_to=' . rawurlencode(safe_return_to($return_to)));
+        header('Location: login.php?return_to=' . rawurlencode(safe_return_to($return_to)));
         exit;
     }
 

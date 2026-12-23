@@ -120,8 +120,6 @@ render_header('Manage Enrollments', 'admin');
     <p>Review learner-course enrollments, dates, and participation details.</p>
 </div>
 
-<?php render_admin_navigation('enrollments'); ?>
-
 <?php if ($flash): ?>
     <div class="<?= $flash['type'] === 'error' ? 'error-message' : 'notice' ?>" role="status">
         <?= htmlspecialchars($flash['message']) ?>

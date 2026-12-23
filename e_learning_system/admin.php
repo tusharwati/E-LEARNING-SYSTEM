@@ -57,8 +57,6 @@ render_header('Admin Dashboard', 'admin');
     <p>Manage courses, lessons, quizzes, users, and issued certificates from one place.</p>
 </div>
 
-<?php render_admin_navigation('dashboard'); ?>
-
 <?php if ($flash): ?>
     <div class="<?= $flash['type'] === 'error' ? 'error-message' : 'notice' ?>" role="status">
         <?= htmlspecialchars($flash['message']) ?>

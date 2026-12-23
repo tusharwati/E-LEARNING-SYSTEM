@@ -77,6 +77,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <button class="button button-primary" type="submit">Log in</button>
         </form>
         <p class="muted"><a href="forgot_password.php?return_to=<?= rawurlencode($return_to) ?>">Forgot password?</a></p>
-        <p class="muted"><a href="admin_login.php">Administrator login</a></p>
     </main>
 </body></html>

@@ -456,8 +456,6 @@ render_header('Manage Courses', 'admin');
     <p>Create courses, organize modules, add lessons, and assign categories.</p>
 </div>
 
-<?php render_admin_navigation('courses'); ?>
-
 <?php if ($flash): ?>
     <div class="<?= $flash['type'] === 'error' ? 'error-message' : 'notice' ?>" role="status">
         <?= htmlspecialchars($flash['message']) ?>

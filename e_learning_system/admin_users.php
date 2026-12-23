@@ -315,8 +315,6 @@ render_header('Manage Users', 'admin');
     <p>Search, review, edit, activate, deactivate, and safely manage learner and admin accounts.</p>
 </div>
 
-<?php render_admin_navigation('users'); ?>
-
 <?php if ($flash): ?>
     <div class="<?= $flash['type'] === 'error' ? 'error-message' : 'notice' ?>" role="status">
         <?= htmlspecialchars($flash['message']) ?>

@@ -123,8 +123,6 @@ render_header('Manage Feedback', 'admin');
     <p>Review learner ratings and feedback, filter by course or score, and remove inappropriate entries.</p>
 </div>
 
-<?php render_admin_navigation('feedback'); ?>
-
 <?php if ($flash): ?>
     <div class="<?= $flash['type'] === 'error' ? 'error-message' : 'notice' ?>" role="status">
         <?= htmlspecialchars($flash['message']) ?>

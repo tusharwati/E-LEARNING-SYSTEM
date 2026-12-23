@@ -129,8 +129,6 @@ render_header('Learner Progress', 'admin');
     <p>Monitor course completion, quiz attempts, latest scores, and recent learning activity.</p>
 </div>
 
-<?php render_admin_navigation('progress'); ?>
-
 <section class="panel">
     <div class="section-heading">
         <h2>Enrollment progress</h2>

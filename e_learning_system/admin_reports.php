@@ -60,8 +60,6 @@ render_header('Admin Reports', 'admin');
     <p>Simple database-driven reports for enrollment, completion, quiz performance, and registrations.</p>
 </div>
 
-<?php render_admin_navigation('reports'); ?>
-
 <div class="stats-grid admin-stats-grid">
     <div class="stat-card"><span class="stat-label">Registered learners</span><span class="stat-value"><?= $summary['learners'] ?></span></div>
     <div class="stat-card"><span class="stat-label">Published courses</span><span class="stat-value"><?= $summary['published_courses'] ?></span></div>

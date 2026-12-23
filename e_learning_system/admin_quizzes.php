@@ -378,8 +378,6 @@ render_header('Manage Quizzes', 'admin');
     <p>Create course quizzes, manage MCQ questions and marks, and review learner results.</p>
 </div>
 
-<?php render_admin_navigation('quizzes'); ?>
-
 <?php if ($flash): ?>
     <div class="<?= $flash['type'] === 'error' ? 'error-message' : 'notice' ?>" role="status">
         <?= htmlspecialchars($flash['message']) ?>
