@@ -34,7 +34,9 @@ if ($mode === 'login') {
         exit;
     }
 
-    $stmt = $conn->prepare("SELECT id, password, role, email_verified FROM users WHERE email = ?");
+    $stmt = $conn->prepare(
+        "SELECT id, password, role, email_verified, is_active FROM users WHERE email = ?"
+    );
     $stmt->bind_param("s", $email);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -44,6 +46,11 @@ if ($mode === 'login') {
     if (!$valid && !$legacy) {
         http_response_code(422);
         echo json_encode(['success' => false, 'message' => 'Invalid email or password.']);
+        exit;
+    }
+    if ((int) ($row['is_active'] ?? 0) !== 1) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'This account is inactive. Contact an administrator.']);
         exit;
     }
     if ((int) ($row['email_verified'] ?? 0) !== 1) {

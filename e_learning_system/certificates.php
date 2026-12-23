@@ -50,6 +50,15 @@ function get_certificate_for_user_course($conn, $user_id, $course_id)
 
 function issue_certificate_if_eligible($conn, $user_id, $course_id)
 {
+    $enrollment_stmt = $conn->prepare(
+        "SELECT id FROM course_enrollments WHERE user_id = ? AND course_id = ? LIMIT 1"
+    );
+    $enrollment_stmt->bind_param("ii", $user_id, $course_id);
+    $enrollment_stmt->execute();
+    if (!$enrollment_stmt->get_result()->fetch_assoc()) {
+        return null;
+    }
+
     $existing = get_certificate_for_user_course($conn, $user_id, $course_id);
     if ($existing) {
         return $existing;

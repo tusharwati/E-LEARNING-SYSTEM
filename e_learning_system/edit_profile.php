@@ -3,10 +3,10 @@ include 'auth.php';
 start_secure_session();
 include 'db_config.php';
 
-require_login('edit_profile.php');
+require_login('edit_profile.php', 'login.php', $conn);
 
 $user_id = $_SESSION['user_id'];
-$sql_user = "SELECT name, email FROM users WHERE id = ?";
+$sql_user = "SELECT name, email, password FROM users WHERE id = ?";
 $stmt_user = $conn->prepare($sql_user);
 $stmt_user->bind_param("i", $user_id);
 $stmt_user->execute();
@@ -15,6 +15,7 @@ $user = $result_user->fetch_assoc();
 
 $name = $user['name'];
 $email = $user['email'];
+$current_password = '';
 $password = '';
 $error_message = "";
 
@@ -22,20 +23,59 @@ $error_message = "";
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     require_valid_csrf();
     $name = trim($_POST['name']);
-    $email = trim($_POST['email']);
+    $email = normalize_email($_POST['email'] ?? '');
+    $current_password = $_POST['current_password'] ?? '';
     $password = $_POST['password'] ?? '';
 
     if ($name === '' || strlen($name) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error_message = "Enter a valid name and email address.";
+    } elseif ($current_password === '' || !password_verify($current_password, $user['password'])) {
+        $error_message = "Enter your current password correctly.";
     } elseif (!validate_password($password)) {
         $error_message = "Password must be at least 8 characters and include uppercase, lowercase, and a number.";
     } else {
+        $unique_stmt = $conn->prepare("SELECT id FROM users WHERE email = ? AND id <> ?");
+        $unique_stmt->bind_param("si", $email, $user_id);
+        $unique_stmt->execute();
+        if ($unique_stmt->get_result()->fetch_assoc()) {
+            $error_message = "That email address is already in use.";
+        }
+    }
+
+    if ($error_message === '') {
         $password_hash = password_hash($password, PASSWORD_DEFAULT);
-        $update_sql = "UPDATE users SET name = ?, email = ?, password = ? WHERE id = ?";
-        $stmt_update = $conn->prepare($update_sql);
-        $stmt_update->bind_param("sssi", $name, $email, $password_hash, $user_id);
-        
+        $email_changed = normalize_email($user['email']) !== $email;
+        if ($email_changed) {
+            $token = bin2hex(random_bytes(32));
+            $token_hash = hash('sha256', $token);
+            $expires = date('Y-m-d H:i:s', time() + 86400);
+            $stmt_update = $conn->prepare(
+                "UPDATE users
+                 SET name = ?, email = ?, password = ?, email_verified = 0,
+                     verification_token = ?, verification_expires = ?
+                 WHERE id = ?"
+            );
+            $stmt_update->bind_param(
+                "sssssi",
+                $name,
+                $email,
+                $password_hash,
+                $token_hash,
+                $expires,
+                $user_id
+            );
+        } else {
+            $stmt_update = $conn->prepare(
+                "UPDATE users SET name = ?, email = ?, password = ? WHERE id = ?"
+            );
+            $stmt_update->bind_param("sssi", $name, $email, $password_hash, $user_id);
+        }
+
         if ($stmt_update->execute()) {
+            if ($email_changed) {
+                send_verification_email($email, $name, verification_url($token));
+                $_SESSION['auth_message'] = 'Profile updated. Verify your new email address before logging in again.';
+            }
             header("Location: profile.php");
             exit();
         } else {
@@ -190,7 +230,11 @@ input:focus {
                 <input type="email" id="email" name="email" value="<?= htmlspecialchars($email) ?>" required>
             </div>
             <div class="form-group">
-                <label for="password">Password:</label>
+                <label for="current_password">Current password:</label>
+                <input type="password" id="current_password" name="current_password" autocomplete="current-password" required>
+            </div>
+            <div class="form-group">
+                <label for="password">New password:</label>
                 <input type="password" id="password" name="password" required
                     pattern="(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}">
             </div>

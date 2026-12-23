@@ -252,6 +252,7 @@ h3 { font-size: 1.1rem; margin: 0 0 8px; }
 .admin-tabs a:hover, .admin-tabs a.is-active { border-color: var(--primary); color: var(--primary-dark); }
 .admin-stats-grid { grid-template-columns: repeat(3, 1fr); }
 .admin-form-grid { margin-top: 18px; }
+.admin-user-filter { max-width: 100%; }
 .admin-form { display: grid; gap: 14px; }
 .admin-form label { color: var(--muted); display: grid; font-size: .86rem; font-weight: 700; gap: 6px; }
 .admin-form input, .admin-form textarea, .admin-form select { background: var(--surface); border: 1px solid #ccd5df; border-radius: 8px; color: var(--ink); font: inherit; padding: 10px 12px; width: 100%; }
@@ -269,6 +270,9 @@ h3 { font-size: 1.1rem; margin: 0 0 8px; }
 .admin-option-list li.is-correct { background: #effaf6; border-color: #b7e4d5; }
 .option-input-row { align-items: center; display: flex; gap: 10px; margin-top: 8px; }
 .option-input-row input[type="radio"] { flex: 0 0 auto; width: auto; }
+.pagination { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.pagination a { border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-weight: 700; padding: 8px 12px; }
+.pagination a:hover, .pagination a.is-active { background: var(--soft-primary); border-color: #b9dce4; color: var(--primary-dark); }
 .cert-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .cert-card { background: #fbfcfd; border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
 .cert-card h3 { margin: 10px 0 4px; }

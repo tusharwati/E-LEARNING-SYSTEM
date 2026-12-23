@@ -6,13 +6,29 @@ include __DIR__ . '/layout.php';
 require_admin($conn, 'admin.php');
 
 $counts = [
-    'users' => (int) $conn->query("SELECT COUNT(*) AS total FROM users")->fetch_assoc()['total'],
-    'courses' => (int) $conn->query("SELECT COUNT(*) AS total FROM courses")->fetch_assoc()['total'],
+    'learners' => (int) $conn->query("SELECT COUNT(*) AS total FROM users WHERE role = 'student'")->fetch_assoc()['total'],
+    'published_courses' => (int) $conn->query("SELECT COUNT(*) AS total FROM courses WHERE is_published = 1")->fetch_assoc()['total'],
+    'unpublished_courses' => (int) $conn->query("SELECT COUNT(*) AS total FROM courses WHERE is_published = 0")->fetch_assoc()['total'],
     'lessons' => (int) $conn->query("SELECT COUNT(*) AS total FROM lessons")->fetch_assoc()['total'],
-    'questions' => (int) $conn->query("SELECT COUNT(*) AS total FROM quiz_questions")->fetch_assoc()['total'],
+    'quizzes' => (int) $conn->query("SELECT COUNT(*) AS total FROM course_quizzes")->fetch_assoc()['total'],
     'enrollments' => (int) $conn->query("SELECT COUNT(*) AS total FROM course_enrollments")->fetch_assoc()['total'],
-    'certificates' => (int) $conn->query("SELECT COUNT(*) AS total FROM certificates")->fetch_assoc()['total'],
+    'completed_courses' => (int) $conn->query("SELECT COUNT(*) AS total FROM certificates")->fetch_assoc()['total'],
 ];
+
+$recent_registrations = $conn->query(
+    "SELECT id, name, email, created_at
+     FROM users
+     WHERE role = 'student'
+     ORDER BY created_at DESC, id DESC
+     LIMIT 8"
+)->fetch_all(MYSQLI_ASSOC);
+
+$recent_courses = $conn->query(
+    "SELECT id, title, is_published, created_at
+     FROM courses
+     ORDER BY created_at DESC, id DESC
+     LIMIT 8"
+)->fetch_all(MYSQLI_ASSOC);
 
 $recent_certs = $conn->query(
     "SELECT cert.id, cert.certificate_code, cert.issued_at, u.name AS user_name, c.title AS course_title
@@ -41,12 +57,7 @@ render_header('Admin Dashboard', 'admin');
     <p>Manage courses, lessons, quizzes, users, and issued certificates from one place.</p>
 </div>
 
-<nav class="admin-tabs" aria-label="Admin navigation">
-    <a class="is-active" href="admin.php">Overview</a>
-    <a href="admin_courses.php">Courses &amp; Lessons</a>
-    <a href="admin_quizzes.php">Quizzes</a>
-    <a href="admin_users.php">Users</a>
-</nav>
+<?php render_admin_navigation('dashboard'); ?>
 
 <?php if ($flash): ?>
     <div class="<?= $flash['type'] === 'error' ? 'error-message' : 'notice' ?>" role="status">
@@ -55,15 +66,60 @@ render_header('Admin Dashboard', 'admin');
 <?php endif; ?>
 
 <div class="stats-grid admin-stats-grid">
-    <div class="stat-card"><span class="stat-label">Users</span><span class="stat-value"><?= $counts['users'] ?></span><a class="text-link-sm" href="admin_users.php">Manage users</a></div>
-    <div class="stat-card"><span class="stat-label">Courses</span><span class="stat-value"><?= $counts['courses'] ?></span><a class="text-link-sm" href="admin_courses.php">Manage courses</a></div>
-    <div class="stat-card"><span class="stat-label">Lessons</span><span class="stat-value"><?= $counts['lessons'] ?></span><span class="muted">Across all courses</span></div>
-    <div class="stat-card"><span class="stat-label">Quiz questions</span><span class="stat-value"><?= $counts['questions'] ?></span><a class="text-link-sm" href="admin_quizzes.php">Manage quizzes</a></div>
+    <div class="stat-card"><span class="stat-label">Registered learners</span><span class="stat-value"><?= $counts['learners'] ?></span><a class="text-link-sm" href="admin_users.php">Manage users</a></div>
+    <div class="stat-card"><span class="stat-label">Published courses</span><span class="stat-value"><?= $counts['published_courses'] ?></span><a class="text-link-sm" href="admin_courses.php?status=published">View published</a></div>
+    <div class="stat-card"><span class="stat-label">Unpublished courses</span><span class="stat-value"><?= $counts['unpublished_courses'] ?></span><a class="text-link-sm" href="admin_courses.php?status=unpublished">View unpublished</a></div>
+    <div class="stat-card"><span class="stat-label">Lectures</span><span class="stat-value"><?= $counts['lessons'] ?></span><span class="muted">Across all courses</span></div>
+    <div class="stat-card"><span class="stat-label">Quizzes</span><span class="stat-value"><?= $counts['quizzes'] ?></span><a class="text-link-sm" href="admin_quizzes.php">Manage quizzes</a></div>
     <div class="stat-card"><span class="stat-label">Enrollments</span><span class="stat-value"><?= $counts['enrollments'] ?></span><span class="muted">Total course joins</span></div>
-    <div class="stat-card"><span class="stat-label">Certificates</span><span class="stat-value"><?= $counts['certificates'] ?></span><span class="muted">Issued to learners</span></div>
+    <div class="stat-card"><span class="stat-label">Completed courses</span><span class="stat-value"><?= $counts['completed_courses'] ?></span><span class="muted">Certificates issued</span></div>
 </div>
 
 <div class="dashboard-grid">
+    <section class="panel">
+        <div class="section-heading">
+            <h2>Recent learner registrations</h2>
+            <a href="admin_users.php">View users</a>
+        </div>
+        <?php if ($recent_registrations): ?>
+            <div class="admin-list">
+                <?php foreach ($recent_registrations as $row): ?>
+                    <div class="admin-list-row">
+                        <div>
+                            <strong><?= htmlspecialchars($row['name'] ?: 'Learner') ?></strong>
+                            <div class="muted"><?= htmlspecialchars($row['email']) ?></div>
+                        </div>
+                        <small class="muted"><?= htmlspecialchars(date('M j, Y', strtotime($row['created_at']))) ?></small>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <div class="empty-state"><strong>No learner registrations yet.</strong></div>
+        <?php endif; ?>
+    </section>
+
+    <section class="panel">
+        <div class="section-heading">
+            <h2>Recently added courses</h2>
+            <a href="admin_courses.php">View courses</a>
+        </div>
+        <?php if ($recent_courses): ?>
+            <div class="admin-list">
+                <?php foreach ($recent_courses as $course): ?>
+                    <div class="admin-list-row">
+                        <div>
+                            <strong><?= htmlspecialchars($course['title']) ?></strong>
+                            <div class="muted"><?= !empty($course['is_published']) ? 'Published' : 'Unpublished' ?></div>
+                        </div>
+                        <small class="muted"><?= htmlspecialchars(date('M j, Y', strtotime($course['created_at']))) ?></small>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <div class="empty-state"><strong>No courses added yet.</strong></div>
+        <?php endif; ?>
+    </section>
+
     <section class="panel">
         <div class="section-heading">
             <h2>Recent enrollments</h2>

@@ -5,7 +5,7 @@ include __DIR__ . '/db_config.php';
 include __DIR__ . '/layout.php';
 include __DIR__ . '/gamification.php';
 include __DIR__ . '/recommendations.php';
-require_login('dashboard.php');
+require_login('dashboard.php', 'login.php', $conn);
 
 $user_id = (int) $_SESSION['user_id'];
 ensure_learning_stats($conn, $user_id);

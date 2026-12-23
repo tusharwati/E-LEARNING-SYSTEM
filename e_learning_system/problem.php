@@ -3,7 +3,7 @@ include __DIR__ . '/auth.php';
 start_secure_session();
 include __DIR__ . '/db_config.php';
 include __DIR__ . '/layout.php';
-require_login('problem.php?id=' . (int) ($_GET['id'] ?? 0));
+require_login('problem.php?id=' . (int) ($_GET['id'] ?? 0), 'login.php', $conn);
 
 $problem_id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$problem_id || $problem_id < 1) {

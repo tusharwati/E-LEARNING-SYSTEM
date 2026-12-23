@@ -101,7 +101,7 @@ if ($profile_status !== 200 || !filter_var($email, FILTER_VALIDATE_EMAIL) || emp
     exit;
 }
 
-$user_stmt = $conn->prepare("SELECT id, role FROM users WHERE email = ?");
+$user_stmt = $conn->prepare("SELECT id, role, is_active FROM users WHERE email = ?");
 $user_stmt->bind_param("s", $email);
 $user_stmt->execute();
 $user = $user_stmt->get_result()->fetch_assoc();
@@ -115,7 +115,13 @@ if (!$user) {
         header('Location: login.php?return_to=' . rawurlencode($return_to));
         exit;
     }
-    $user = ['id' => $conn->insert_id, 'role' => 'student'];
+    $user = ['id' => $conn->insert_id, 'role' => 'student', 'is_active' => 1];
+}
+
+if ((int) ($user['is_active'] ?? 0) !== 1) {
+    $_SESSION['auth_message'] = 'This account is inactive. Contact an administrator.';
+    header('Location: login.php?return_to=' . rawurlencode($return_to));
+    exit;
 }
 
 session_regenerate_id(true);

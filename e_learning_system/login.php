@@ -18,7 +18,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($password === '') {
         $error_message = 'Password is required.';
     }
-    $stmt = $conn->prepare("SELECT id, password, role, email_verified FROM users WHERE email = ?");
+    $stmt = $conn->prepare(
+        "SELECT id, password, role, email_verified, is_active FROM users WHERE email = ?"
+    );
     if ($error_message === '') {
         $stmt->bind_param("s", $email);
         $stmt->execute();
@@ -28,7 +30,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $valid = $row && password_verify($password, $row['password']);
     $legacy = $row && !$valid && !password_get_info($row['password'])['algo'] && hash_equals($row['password'], $password);
-    if (($valid || $legacy) && (int) ($row['email_verified'] ?? 0) !== 1) {
+    if (($valid || $legacy) && (int) ($row['is_active'] ?? 0) !== 1) {
+        $error_message = 'This account is inactive. Contact an administrator.';
+    } elseif (($valid || $legacy) && (int) ($row['email_verified'] ?? 0) !== 1) {
         $error_message = 'Please verify your email address before logging in.';
     } elseif ($valid || $legacy) {
         if ($legacy) {

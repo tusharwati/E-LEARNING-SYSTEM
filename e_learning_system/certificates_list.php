@@ -4,7 +4,7 @@ start_secure_session();
 include __DIR__ . '/db_config.php';
 include __DIR__ . '/layout.php';
 include __DIR__ . '/certificates.php';
-require_login('certificates_list.php');
+require_login('certificates_list.php', 'login.php', $conn);
 
 $user_id = (int) $_SESSION['user_id'];
 sync_user_certificates($conn, $user_id);

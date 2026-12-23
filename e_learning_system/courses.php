@@ -6,7 +6,7 @@ include __DIR__ . '/layout.php';
 
 $query = trim($_GET['q'] ?? '');
 $category = trim($_GET['category'] ?? '');
-$sql = "SELECT DISTINCT courses.* FROM courses LEFT JOIN course_categories ON course_categories.course_id = courses.id LEFT JOIN categories ON categories.id = course_categories.category_id WHERE 1=1";
+$sql = "SELECT DISTINCT courses.* FROM courses LEFT JOIN course_categories ON course_categories.course_id = courses.id LEFT JOIN categories ON categories.id = course_categories.category_id WHERE courses.is_published = 1";
 $types = '';
 $params = [];
 if ($query !== '') { $sql .= " AND (courses.title LIKE ? OR courses.description LIKE ?)"; $types .= 'ss'; $params[] = "%$query%"; $params[] = "%$query%"; }

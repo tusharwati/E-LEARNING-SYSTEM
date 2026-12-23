@@ -5,6 +5,52 @@ include __DIR__ . '/db_config.php';
 include __DIR__ . '/layout.php';
 require_admin($conn, 'admin_courses.php');
 
+function bind_admin_course_params($stmt, $types, &$params)
+{
+    $bind = [$types];
+    foreach ($params as $key => &$value) {
+        $bind[] =& $value;
+    }
+    call_user_func_array([$stmt, 'bind_param'], $bind);
+}
+
+function upload_course_thumbnail($file)
+{
+    if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return ['filename' => null, 'error' => ''];
+    }
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        return ['filename' => null, 'error' => 'The thumbnail upload failed.'];
+    }
+    if (($file['size'] ?? 0) > 2 * 1024 * 1024) {
+        return ['filename' => null, 'error' => 'Thumbnail files must be 2 MB or smaller.'];
+    }
+
+    $tmp_name = (string) ($file['tmp_name'] ?? '');
+    $image_info = @getimagesize($tmp_name);
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($tmp_name);
+    $allowed = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+    ];
+    if ($image_info === false || !isset($allowed[$mime])) {
+        return ['filename' => null, 'error' => 'Use a valid JPG, PNG, or WebP thumbnail.'];
+    }
+
+    $directory = __DIR__ . '/thumbnails';
+    if (!is_dir($directory) && !mkdir($directory, 0755, true)) {
+        return ['filename' => null, 'error' => 'The thumbnail directory is unavailable.'];
+    }
+    $filename = 'course-' . bin2hex(random_bytes(12)) . '.' . $allowed[$mime];
+    if (!move_uploaded_file($tmp_name, $directory . '/' . $filename)) {
+        return ['filename' => null, 'error' => 'Could not store the thumbnail.'];
+    }
+
+    return ['filename' => $filename, 'error' => ''];
+}
+
 $selected_course_id = filter_input(INPUT_GET, 'course_id', FILTER_VALIDATE_INT) ?: 0;
 $edit_course_id = filter_input(INPUT_GET, 'edit_course', FILTER_VALIDATE_INT) ?: 0;
 $edit_lesson_id = filter_input(INPUT_GET, 'edit_lesson', FILTER_VALIDATE_INT) ?: 0;
@@ -32,29 +78,78 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $course_id = (int) ($_POST['course_id'] ?? 0);
         $title = trim((string) ($_POST['title'] ?? ''));
         $description = trim((string) ($_POST['description'] ?? ''));
-        $thumbnail_raw = trim((string) ($_POST['thumbnail'] ?? ''));
-        $thumbnail = $thumbnail_raw !== '' ? basename($thumbnail_raw) : 'default.jpg';
+        $difficulty = (string) ($_POST['difficulty'] ?? 'Beginner');
+        $is_published = (int) ($_POST['is_published'] ?? 0) === 1 ? 1 : 0;
         $category_ids = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['category_ids'] ?? [])), function ($id) {
             return $id > 0;
         })));
 
-        if ($title === '' || $description === '') {
-            set_flash('admin', 'Course title and description are required.', 'error');
+        if (
+            $title === ''
+            || $description === ''
+            || !in_array($difficulty, ['Beginner', 'Intermediate', 'Advanced'], true)
+        ) {
+            set_flash('admin', 'Course title, description, and difficulty are required.', 'error');
             header('Location: admin_courses.php' . ($course_id > 0 ? '?edit_course=' . $course_id : ''));
             exit;
         }
 
+        $old_thumbnail = 'default.jpg';
+        if ($action === 'update_course') {
+            $existing_stmt = $conn->prepare("SELECT thumbnail FROM courses WHERE id = ?");
+            $existing_stmt->bind_param("i", $course_id);
+            $existing_stmt->execute();
+            $existing_course = $existing_stmt->get_result()->fetch_assoc();
+            if (!$existing_course) {
+                set_flash('admin', 'Course not found.', 'error');
+                header('Location: admin_courses.php');
+                exit;
+            }
+            $old_thumbnail = $existing_course['thumbnail'] ?: 'default.jpg';
+        }
+
+        $upload = upload_course_thumbnail($_FILES['thumbnail'] ?? null);
+        if ($upload['error'] !== '') {
+            set_flash('admin', $upload['error'], 'error');
+            header('Location: admin_courses.php' . ($course_id > 0 ? '?edit_course=' . $course_id : ''));
+            exit;
+        }
+        $thumbnail = $upload['filename'] ?: $old_thumbnail;
+
         $conn->begin_transaction();
         try {
             if ($action === 'create_course') {
-                $stmt = $conn->prepare("INSERT INTO courses (title, description, thumbnail) VALUES (?, ?, ?)");
-                $stmt->bind_param("sss", $title, $description, $thumbnail);
+                $stmt = $conn->prepare(
+                    "INSERT INTO courses
+                     (title, description, thumbnail, is_published, difficulty)
+                     VALUES (?, ?, ?, ?, ?)"
+                );
+                $stmt->bind_param("sssis", $title, $description, $thumbnail, $is_published, $difficulty);
                 $stmt->execute();
                 $course_id = (int) $conn->insert_id;
+                $quiz_stmt = $conn->prepare(
+                    "INSERT INTO course_quizzes
+                     (course_id, title, passing_marks, is_active)
+                     VALUES (?, ?, 0, 1)"
+                );
+                $quiz_stmt->bind_param("is", $course_id, $title);
+                $quiz_stmt->execute();
                 $msg = 'Course created.';
             } else {
-                $stmt = $conn->prepare("UPDATE courses SET title = ?, description = ?, thumbnail = ? WHERE id = ?");
-                $stmt->bind_param("sssi", $title, $description, $thumbnail, $course_id);
+                $stmt = $conn->prepare(
+                    "UPDATE courses
+                     SET title = ?, description = ?, thumbnail = ?, is_published = ?, difficulty = ?
+                     WHERE id = ?"
+                );
+                $stmt->bind_param(
+                    "sssisi",
+                    $title,
+                    $description,
+                    $thumbnail,
+                    $is_published,
+                    $difficulty,
+                    $course_id
+                );
                 $stmt->execute();
                 $msg = 'Course updated.';
             }
@@ -72,12 +167,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $conn->commit();
+            if (
+                $upload['filename']
+                && $old_thumbnail !== 'default.jpg'
+                && $old_thumbnail !== $thumbnail
+            ) {
+                $old_path = __DIR__ . '/thumbnails/' . basename($old_thumbnail);
+                if (is_file($old_path)) {
+                    unlink($old_path);
+                }
+            }
             set_flash('admin', $msg);
             header('Location: admin_courses.php?course_id=' . $course_id);
             exit;
         } catch (Throwable $e) {
             $conn->rollback();
+            if ($upload['filename']) {
+                $uploaded_path = __DIR__ . '/thumbnails/' . $upload['filename'];
+                if (is_file($uploaded_path)) {
+                    unlink($uploaded_path);
+                }
+            }
             set_flash('admin', 'Could not save course. Please check your input.', 'error');
+            header('Location: admin_courses.php');
+            exit;
+        }
+
+        if ($action === 'toggle_published') {
+            $course_id = (int) ($_POST['course_id'] ?? 0);
+            $is_published = (int) ($_POST['is_published'] ?? 0) === 1 ? 1 : 0;
+            if ($course_id > 0) {
+                $stmt = $conn->prepare("UPDATE courses SET is_published = ? WHERE id = ?");
+                $stmt->bind_param("ii", $is_published, $course_id);
+                $stmt->execute();
+                set_flash(
+                    'admin',
+                    $is_published ? 'Course published.' : 'Course unpublished.'
+                );
+            }
             header('Location: admin_courses.php');
             exit;
         }
@@ -86,9 +213,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'delete_course') {
         $course_id = (int) ($_POST['course_id'] ?? 0);
         if ($course_id > 0) {
+            $thumbnail_stmt = $conn->prepare("SELECT thumbnail FROM courses WHERE id = ?");
+            $thumbnail_stmt->bind_param("i", $course_id);
+            $thumbnail_stmt->execute();
+            $course_to_delete = $thumbnail_stmt->get_result()->fetch_assoc();
             $stmt = $conn->prepare("DELETE FROM courses WHERE id = ?");
             $stmt->bind_param("i", $course_id);
             $stmt->execute();
+            if (
+                $course_to_delete
+                && $course_to_delete['thumbnail'] !== 'default.jpg'
+            ) {
+                $thumbnail_path = __DIR__ . '/thumbnails/' . basename($course_to_delete['thumbnail']);
+                if (is_file($thumbnail_path)) {
+                    unlink($thumbnail_path);
+                }
+            }
             set_flash('admin', 'Course deleted.');
         }
         header('Location: admin_courses.php');
@@ -192,14 +332,66 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $categories = $conn->query("SELECT id, name FROM categories ORDER BY name")->fetch_all(MYSQLI_ASSOC);
-$courses = $conn->query(
-    "SELECT c.id, c.title, c.description, c.thumbnail,
+$course_query = trim((string) ($_GET['q'] ?? ''));
+$course_status = (string) ($_GET['status'] ?? '');
+$course_difficulty = (string) ($_GET['difficulty'] ?? '');
+$course_page = max(1, (int) ($_GET['page'] ?? 1));
+$course_per_page = 10;
+
+if (!in_array($course_status, ['published', 'unpublished'], true)) {
+    $course_status = '';
+}
+if (!in_array($course_difficulty, ['Beginner', 'Intermediate', 'Advanced'], true)) {
+    $course_difficulty = '';
+}
+
+$course_filters = [];
+$course_types = '';
+$course_params = [];
+if ($course_query !== '') {
+    $course_filters[] = "(c.title LIKE ? OR c.description LIKE ?)";
+    $course_types .= 'ss';
+    $course_params[] = '%' . $course_query . '%';
+    $course_params[] = '%' . $course_query . '%';
+}
+if ($course_status !== '') {
+    $course_filters[] = "c.is_published = ?";
+    $course_types .= 'i';
+    $course_params[] = $course_status === 'published' ? 1 : 0;
+}
+if ($course_difficulty !== '') {
+    $course_filters[] = "c.difficulty = ?";
+    $course_types .= 's';
+    $course_params[] = $course_difficulty;
+}
+$course_where = $course_filters ? ' WHERE ' . implode(' AND ', $course_filters) : '';
+
+$course_count_stmt = $conn->prepare("SELECT COUNT(*) AS total FROM courses c" . $course_where);
+if ($course_params) {
+    bind_admin_course_params($course_count_stmt, $course_types, $course_params);
+}
+$course_count_stmt->execute();
+$total_courses = (int) $course_count_stmt->get_result()->fetch_assoc()['total'];
+$course_total_pages = max(1, (int) ceil($total_courses / $course_per_page));
+$course_page = min($course_page, $course_total_pages);
+$course_offset = ($course_page - 1) * $course_per_page;
+
+$course_sql =
+    "SELECT c.id, c.title, c.description, c.thumbnail, c.is_published, c.difficulty, c.created_at,
             (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
             (SELECT COUNT(*) FROM modules m WHERE m.course_id = c.id) AS module_count,
             (SELECT COUNT(*) FROM course_enrollments e WHERE e.course_id = c.id) AS enrollment_count
-     FROM courses c
-     ORDER BY c.id DESC"
-)->fetch_all(MYSQLI_ASSOC);
+     FROM courses c" . $course_where . "
+     ORDER BY c.id DESC
+     LIMIT ? OFFSET ?";
+$course_users_params = $course_params;
+$course_users_types = $course_types . 'ii';
+$course_users_params[] = $course_per_page;
+$course_users_params[] = $course_offset;
+$course_stmt = $conn->prepare($course_sql);
+bind_admin_course_params($course_stmt, $course_users_types, $course_users_params);
+$course_stmt->execute();
+$courses = $course_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $editing_course = null;
 $editing_course_categories = [];
@@ -264,12 +456,7 @@ render_header('Manage Courses', 'admin');
     <p>Create courses, organize modules, add lessons, and assign categories.</p>
 </div>
 
-<nav class="admin-tabs" aria-label="Admin navigation">
-    <a href="admin.php">Overview</a>
-    <a class="is-active" href="admin_courses.php">Courses &amp; Lessons</a>
-    <a href="admin_quizzes.php">Quizzes</a>
-    <a href="admin_users.php">Users</a>
-</nav>
+<?php render_admin_navigation('courses'); ?>
 
 <?php if ($flash): ?>
     <div class="<?= $flash['type'] === 'error' ? 'error-message' : 'notice' ?>" role="status">
@@ -278,13 +465,40 @@ render_header('Manage Courses', 'admin');
 <?php endif; ?>
 
 <section class="panel">
-    <h2>All courses</h2>
+    <div class="section-heading">
+        <h2>All courses</h2>
+        <span class="badge"><?= $total_courses ?> total</span>
+    </div>
+    <form class="filter-bar admin-user-filter" method="get">
+        <label class="sr-only" for="course-search">Search courses</label>
+        <input id="course-search" type="search" name="q" value="<?= htmlspecialchars($course_query) ?>" placeholder="Search title or description">
+        <label class="sr-only" for="course-status">Filter by status</label>
+        <select id="course-status" name="status">
+            <option value="">All statuses</option>
+            <option value="published" <?= $course_status === 'published' ? 'selected' : '' ?>>Published</option>
+            <option value="unpublished" <?= $course_status === 'unpublished' ? 'selected' : '' ?>>Unpublished</option>
+        </select>
+        <label class="sr-only" for="course-difficulty">Filter by difficulty</label>
+        <select id="course-difficulty" name="difficulty">
+            <option value="">All difficulty levels</option>
+            <?php foreach (['Beginner', 'Intermediate', 'Advanced'] as $level): ?>
+                <option value="<?= $level ?>" <?= $course_difficulty === $level ? 'selected' : '' ?>><?= $level ?></option>
+            <?php endforeach; ?>
+        </select>
+        <button class="button button-primary" type="submit">Apply filters</button>
+        <?php if ($course_query !== '' || $course_status !== '' || $course_difficulty !== ''): ?>
+            <a class="button button-quiet" href="admin_courses.php">Clear</a>
+        <?php endif; ?>
+    </form>
     <?php if ($courses): ?>
         <div class="table-wrap">
             <table class="data-table">
                 <thead>
                     <tr>
                         <th>Course</th>
+                        <th>Status</th>
+                        <th>Difficulty</th>
+                        <th>Created</th>
                         <th>Modules</th>
                         <th>Lessons</th>
                         <th>Enrollments</th>
@@ -298,6 +512,13 @@ render_header('Manage Courses', 'admin');
                                 <strong><?= htmlspecialchars($course['title']) ?></strong><br>
                                 <small class="muted"><?= htmlspecialchars(mb_strimwidth($course['description'], 0, 80, '...')) ?></small>
                             </td>
+                            <td>
+                                <span class="badge <?= !empty($course['is_published']) ? 'badge-success' : 'badge-warn' ?>">
+                                    <?= !empty($course['is_published']) ? 'Published' : 'Unpublished' ?>
+                                </span>
+                            </td>
+                            <td><?= htmlspecialchars($course['difficulty']) ?></td>
+                            <td><?= htmlspecialchars(date('M j, Y', strtotime($course['created_at']))) ?></td>
                             <td><?= (int) $course['module_count'] ?></td>
                             <td><?= (int) $course['lesson_count'] ?></td>
                             <td><?= (int) $course['enrollment_count'] ?></td>
@@ -306,6 +527,15 @@ render_header('Manage Courses', 'admin');
                                     <a class="button button-primary button-sm" href="admin_courses.php?course_id=<?= (int) $course['id'] ?>">Lessons</a>
                                     <a class="button button-secondary button-sm" href="admin_courses.php?edit_course=<?= (int) $course['id'] ?>">Edit</a>
                                     <a class="button button-quiet button-sm" href="admin_quizzes.php?course_id=<?= (int) $course['id'] ?>">Quizzes</a>
+                                    <form method="post">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                                        <input type="hidden" name="action" value="toggle_published">
+                                        <input type="hidden" name="course_id" value="<?= (int) $course['id'] ?>">
+                                        <input type="hidden" name="is_published" value="<?= !empty($course['is_published']) ? '0' : '1' ?>">
+                                        <button class="button button-quiet button-sm" type="submit">
+                                            <?= !empty($course['is_published']) ? 'Unpublish' : 'Publish' ?>
+                                        </button>
+                                    </form>
                                     <form method="post" onsubmit="return confirm('Delete this course and all its modules, lessons, and quizzes?');">
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                                         <input type="hidden" name="action" value="delete_course">
@@ -313,6 +543,13 @@ render_header('Manage Courses', 'admin');
                                         <button class="button button-danger button-sm" type="submit">Delete</button>
                                     </form>
                                 </div>
+                                <?php if ($course_total_pages > 1): ?>
+                                    <nav class="pagination" aria-label="Course pages">
+                                        <?php for ($p = 1; $p <= $course_total_pages; $p++): ?>
+                                            <a class="<?= $p === $course_page ? 'is-active' : '' ?>" href="admin_courses.php?<?= htmlspecialchars(http_build_query(['q' => $course_query, 'status' => $course_status, 'difficulty' => $course_difficulty, 'page' => $p])) ?>"><?= $p ?></a>
+                                        <?php endfor; ?>
+                                    </nav>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -327,7 +564,7 @@ render_header('Manage Courses', 'admin');
 <div class="dashboard-grid admin-form-grid">
     <section class="panel">
         <h2><?= $editing_course ? 'Edit course' : 'Add new course' ?></h2>
-        <form class="admin-form" method="post">
+        <form class="admin-form" method="post" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
             <input type="hidden" name="action" value="<?= $editing_course ? 'update_course' : 'create_course' ?>">
             <?php if ($editing_course): ?>
@@ -339,9 +576,25 @@ render_header('Manage Courses', 'admin');
             <label>Description
                 <textarea name="description" rows="4" required><?= htmlspecialchars($editing_course['description'] ?? '') ?></textarea>
             </label>
-            <label>Thumbnail filename (in <code>thumbnails/</code>)
-                <input type="text" name="thumbnail" value="<?= htmlspecialchars($editing_course['thumbnail'] ?? 'default.jpg') ?>" placeholder="default.jpg">
+            <label>Difficulty
+                <select name="difficulty">
+                    <?php foreach (['Beginner', 'Intermediate', 'Advanced'] as $level): ?>
+                        <option value="<?= $level ?>" <?= ($editing_course['difficulty'] ?? 'Beginner') === $level ? 'selected' : '' ?>><?= $level ?></option>
+                    <?php endforeach; ?>
+                </select>
             </label>
+            <label>Status
+                <select name="is_published">
+                    <option value="1" <?= (int) ($editing_course['is_published'] ?? 1) === 1 ? 'selected' : '' ?>>Published</option>
+                    <option value="0" <?= (int) ($editing_course['is_published'] ?? 1) === 0 ? 'selected' : '' ?>>Unpublished</option>
+                </select>
+            </label>
+            <label>Thumbnail (JPG, PNG, or WebP; up to 2 MB)
+                <input type="file" name="thumbnail" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+            </label>
+            <?php if ($editing_course && !empty($editing_course['thumbnail'])): ?>
+                <p class="muted"><small>Current thumbnail: <?= htmlspecialchars($editing_course['thumbnail']) ?></small></p>
+            <?php endif; ?>
             <?php if ($categories): ?>
                 <fieldset class="admin-fieldset">
                     <legend>Categories</legend>

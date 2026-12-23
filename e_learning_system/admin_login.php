@@ -28,7 +28,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $row = null;
     if ($error_message === '') {
-        $stmt = $conn->prepare("SELECT id, password, role, email_verified FROM users WHERE email = ?");
+        $stmt = $conn->prepare(
+            "SELECT id, password, role, email_verified, is_active FROM users WHERE email = ?"
+        );
         $stmt->bind_param("s", $email);
         $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc();
@@ -40,6 +42,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$valid && !$legacy) {
         $error_message = 'Invalid admin email or password.';
+    } elseif ((int) ($row['is_active'] ?? 0) !== 1) {
+        $error_message = 'This administrator account is inactive.';
     } elseif ((int) ($row['email_verified'] ?? 0) !== 1) {
         $error_message = 'Please verify your email address before logging in.';
     } elseif (($row['role'] ?? 'student') !== 'admin') {

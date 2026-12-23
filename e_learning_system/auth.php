@@ -124,9 +124,28 @@ function safe_return_to($value, $fallback = 'index.php')
     return ltrim($value, '/');
 }
 
-function require_login($return_to = null, $login_page = 'login.php')
+function require_login($return_to = null, $login_page = 'login.php', $conn = null)
 {
     if (isset($_SESSION['user_id']) && !empty($_SESSION['email_verified'])) {
+        if ($conn instanceof mysqli) {
+            $stmt = $conn->prepare(
+                "SELECT email_verified, is_active FROM users WHERE id = ? LIMIT 1"
+            );
+            $stmt->bind_param("i", $_SESSION['user_id']);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            if (
+                !$row
+                || (int) $row['email_verified'] !== 1
+                || (int) $row['is_active'] !== 1
+            ) {
+                unset($_SESSION['user_id'], $_SESSION['role'], $_SESSION['email_verified']);
+                $_SESSION['auth_message'] = 'Your account is unavailable. Please log in again.';
+                $return_to = safe_return_to($return_to ?: $_SERVER['REQUEST_URI']);
+                header('Location: ' . $login_page . '?return_to=' . rawurlencode($return_to));
+                exit;
+            }
+        }
         return;
     }
 
@@ -145,6 +164,36 @@ function protected_url($path)
     return 'login.php?return_to=' . rawurlencode(safe_return_to($path));
 }
 
+function require_course_enrollment($conn, $course_id, $return_to = 'courses.php')
+{
+    require_login($return_to, 'login.php', $conn);
+
+    $course_id = (int) $course_id;
+    if (!($conn instanceof mysqli) || $course_id < 1) {
+        http_response_code(400);
+        exit('Invalid course.');
+    }
+
+    $stmt = $conn->prepare(
+        "SELECT id FROM course_enrollments WHERE user_id = ? AND course_id = ? LIMIT 1"
+    );
+    $stmt->bind_param("ii", $_SESSION['user_id'], $course_id);
+    $stmt->execute();
+
+    if ($stmt->get_result()->fetch_assoc()) {
+        return;
+    }
+
+    http_response_code(403);
+    if (function_exists('render_header') && function_exists('render_footer')) {
+        render_header('Enrollment required');
+        echo '<section class="panel"><span class="eyebrow">Enrollment required</span><h1>Enroll to continue</h1><p class="muted">You must enroll in this course before accessing its lessons, quizzes, or progress.</p><div class="actions"><a class="button button-primary" href="course_detail.php?id=' . $course_id . '">View course and enroll</a></div></section>';
+        render_footer();
+        exit;
+    }
+    exit('Enrollment required. Enroll in this course before continuing.');
+}
+
 function is_admin()
 {
     return isset($_SESSION['role']) && $_SESSION['role'] === 'admin';
@@ -152,17 +201,32 @@ function is_admin()
 
 function require_admin($conn = null, $return_to = 'admin.php')
 {
-    require_login($return_to, 'admin_login.php');
+    require_login($return_to, 'admin_login.php', $conn);
 
-    if ($conn instanceof mysqli) {
-        $stmt = $conn->prepare("SELECT role FROM users WHERE id = ? LIMIT 1");
-        $stmt->bind_param("i", $_SESSION['user_id']);
-        $stmt->execute();
-        $row = $stmt->get_result()->fetch_assoc();
-        if ($row) {
-            $_SESSION['role'] = $row['role'];
-        }
+    if (!($conn instanceof mysqli)) {
+        http_response_code(403);
+        exit('Administrator authorization unavailable.');
     }
+
+    $stmt = $conn->prepare(
+        "SELECT role, email_verified, is_active FROM users WHERE id = ? LIMIT 1"
+    );
+    $stmt->bind_param("i", $_SESSION['user_id']);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+
+    if (
+        !$row
+        || (int) $row['email_verified'] !== 1
+        || (int) $row['is_active'] !== 1
+    ) {
+        unset($_SESSION['user_id'], $_SESSION['role'], $_SESSION['email_verified']);
+        $_SESSION['auth_message'] = 'Your administrator account is unavailable. Please log in again.';
+        header('Location: admin_login.php?return_to=' . rawurlencode(safe_return_to($return_to)));
+        exit;
+    }
+
+    $_SESSION['role'] = $row['role'];
 
     if (!is_admin()) {
         http_response_code(403);

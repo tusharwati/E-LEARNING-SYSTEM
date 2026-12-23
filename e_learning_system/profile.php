@@ -3,10 +3,10 @@ include __DIR__ . '/auth.php';
 start_secure_session();
 include __DIR__ . '/db_config.php';
 include __DIR__ . '/layout.php';
-require_login('profile.php');
+require_login('profile.php', 'login.php', $conn);
 
 $user_id = (int) $_SESSION['user_id'];
-$stmt_user = $conn->prepare("SELECT name, email FROM users WHERE id = ?");
+$stmt_user = $conn->prepare("SELECT name, email, role FROM users WHERE id = ?");
 $stmt_user->bind_param("i", $user_id);
 $stmt_user->execute();
 $user = $stmt_user->get_result()->fetch_assoc();
@@ -22,7 +22,7 @@ render_header('Profile', 'profile');
     <div class="profile-identity">
         <div class="profile-avatar" aria-hidden="true"><?= htmlspecialchars(strtoupper(substr($user['name'] ?? 'L', 0, 1))) ?></div>
         <div>
-            <span class="eyebrow">Student account</span>
+            <span class="eyebrow"><?= $user['role'] === 'admin' ? 'Admin account' : 'Learner account' ?></span>
             <h2><?= htmlspecialchars($user['name'] ?? '') ?></h2>
             <p class="muted"><?= htmlspecialchars($user['email'] ?? '') ?></p>
         </div>

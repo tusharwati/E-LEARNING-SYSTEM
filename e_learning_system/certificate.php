@@ -14,7 +14,7 @@ if ($code !== '') {
     $is_public_verify = true;
     $certificate = get_certificate_by_code($conn, $code);
 } elseif ($cert_id && $cert_id > 0) {
-    require_login('certificate.php?id=' . $cert_id);
+    require_login('certificate.php?id=' . $cert_id, 'login.php', $conn);
     $found = get_certificate_by_id($conn, $cert_id);
     if ($found && ((int) $found['user_id'] === (int) $_SESSION['user_id'] || is_admin())) {
         $certificate = $found;

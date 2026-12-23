@@ -3,7 +3,7 @@ include __DIR__ . '/auth.php';
 start_secure_session();
 include __DIR__ . '/db_config.php';
 include __DIR__ . '/certificates.php';
-require_login('index.php');
+require_login('index.php', 'login.php', $conn);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: index.php');
@@ -25,6 +25,7 @@ if (!$lesson) {
     http_response_code(404);
     exit('Lesson not found.');
 }
+require_course_enrollment($conn, (int) $lesson['course_id'], 'lesson.php?id=' . $lesson_id);
 
 $stmt = $conn->prepare(
     "INSERT INTO lesson_progress (user_id, lesson_id, completed_at)

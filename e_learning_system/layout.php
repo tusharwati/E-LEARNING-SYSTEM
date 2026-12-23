@@ -56,6 +56,26 @@ function render_header($title, $active = '')
     <?php
 }
 
+function render_admin_navigation($active = '')
+{
+    ?>
+    <nav class="admin-tabs" aria-label="Admin navigation">
+        <a class="<?= $active === 'dashboard' ? 'is-active' : '' ?>" href="admin.php">Dashboard</a>
+        <a class="<?= $active === 'users' ? 'is-active' : '' ?>" href="admin_users.php">User Management</a>
+        <a class="<?= $active === 'courses' ? 'is-active' : '' ?>" href="admin_courses.php">Course Management</a>
+        <a class="<?= $active === 'courses' ? 'is-active' : '' ?>" href="admin_courses.php?section=lectures#lectures">Lecture Management</a>
+        <a class="<?= $active === 'resources' ? 'is-active' : '' ?>" href="admin_resources.php">Notes &amp; Resources</a>
+        <a class="<?= $active === 'quizzes' ? 'is-active' : '' ?>" href="admin_quizzes.php">Quiz Management</a>
+        <a class="<?= $active === 'enrollments' ? 'is-active' : '' ?>" href="admin_enrollments.php">Enrollments</a>
+        <a class="<?= $active === 'progress' ? 'is-active' : '' ?>" href="admin_progress.php">Learner Progress</a>
+        <a class="<?= $active === 'feedback' ? 'is-active' : '' ?>" href="admin_feedback.php">Feedback</a>
+        <a class="<?= $active === 'reports' ? 'is-active' : '' ?>" href="admin_reports.php">Reports</a>
+        <a href="profile.php">Profile / Account Settings</a>
+        <a href="logout.php">Logout</a>
+    </nav>
+    <?php
+}
+
 function render_footer()
 {
     $user_is_logged_in = isset($_SESSION['user_id']) && !empty($_SESSION['email_verified']);
