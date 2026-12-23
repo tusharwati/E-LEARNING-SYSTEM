@@ -21,15 +21,22 @@ $mode = $_POST['mode'] ?? '';
 $return_to = safe_return_to($_POST['return_to'] ?? 'index.php');
 
 if ($mode === 'login') {
-    $email = trim($_POST['email'] ?? '');
+    $email = normalize_email($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         http_response_code(422);
-        echo json_encode(['success' => false, 'message' => 'Enter a valid email and password.']);
+        echo json_encode(['success' => false, 'message' => 'Please enter a valid email address.']);
+        exit;
+    }
+    if ($password === '') {
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Password is required.']);
         exit;
     }
 
-    $stmt = $conn->prepare("SELECT id, password, role FROM users WHERE email = ?");
+    $stmt = $conn->prepare(
+        "SELECT id, password, role, email_verified, is_active FROM users WHERE email = ?"
+    );
     $stmt->bind_param("s", $email);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -41,6 +48,16 @@ if ($mode === 'login') {
         echo json_encode(['success' => false, 'message' => 'Invalid email or password.']);
         exit;
     }
+    if ((int) ($row['is_active'] ?? 0) !== 1) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'This account is inactive. Contact an administrator.']);
+        exit;
+    }
+    if ((int) ($row['email_verified'] ?? 0) !== 1) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Please verify your email address before logging in.']);
+        exit;
+    }
     if ($legacy) {
         $hash = password_hash($password, PASSWORD_DEFAULT);
         $upgrade = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
@@ -50,18 +67,29 @@ if ($mode === 'login') {
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int) $row['id'];
     $_SESSION['role'] = $row['role'] ?? 'student';
+    $_SESSION['email_verified'] = true;
     echo json_encode(['success' => true, 'redirect' => $return_to]);
     exit;
 }
 
 if ($mode === 'signup') {
     $name = trim($_POST['name'] ?? '');
-    $email = trim($_POST['signup_email'] ?? $_POST['email'] ?? '');
+    $email = normalize_email($_POST['signup_email'] ?? $_POST['email'] ?? '');
     $password = $_POST['signup_password'] ?? $_POST['password'] ?? '';
     $confirm_password = $_POST['confirm_password'] ?? '';
-    if ($name === '' || strlen($name) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if ($name === '') {
         http_response_code(422);
-        echo json_encode(['success' => false, 'message' => 'Enter a valid name and email address.']);
+        echo json_encode(['success' => false, 'message' => 'Name is required.']);
+        exit;
+    }
+    if (strlen($name) > 100) {
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Name must be 100 characters or fewer.']);
+        exit;
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Please enter a valid email address.']);
         exit;
     }
     if (!validate_password($password)) {
@@ -74,9 +102,20 @@ if ($mode === 'signup') {
         echo json_encode(['success' => false, 'message' => 'Passwords do not match.']);
         exit;
     }
+    $existing = $conn->prepare("SELECT id FROM users WHERE email = ?");
+    $existing->bind_param("s", $email);
+    $existing->execute();
+    if ($existing->get_result()->fetch_assoc()) {
+        http_response_code(409);
+        echo json_encode(['success' => false, 'message' => 'An account with that email already exists.']);
+        exit;
+    }
     $hash = password_hash($password, PASSWORD_DEFAULT);
-    $stmt = $conn->prepare("INSERT INTO users (name, email, password) VALUES (?, ?, ?)");
-    $stmt->bind_param("sss", $name, $email, $hash);
+    $token = bin2hex(random_bytes(32));
+    $token_hash = hash('sha256', $token);
+    $expires = date('Y-m-d H:i:s', time() + 86400);
+    $stmt = $conn->prepare("INSERT INTO users (name, email, password, email_verified, verification_token, verification_expires) VALUES (?, ?, ?, 0, ?, ?)");
+    $stmt->bind_param("sssss", $name, $email, $hash, $token_hash, $expires);
     if (!$stmt->execute()) {
         http_response_code($stmt->errno === 1062 ? 409 : 500);
         echo json_encode([
@@ -87,10 +126,13 @@ if ($mode === 'signup') {
         ]);
         exit;
     }
-    session_regenerate_id(true);
-    $_SESSION['user_id'] = (int) $conn->insert_id;
-    $_SESSION['role'] = 'student';
-    echo json_encode(['success' => true, 'redirect' => $return_to]);
+    $url = verification_url($token);
+    send_verification_email($email, $name, $url);
+    $response = ['success' => true, 'message' => 'Account created. Check your email to verify your account before logging in.'];
+    if (is_development_environment()) {
+        $response['verification_url'] = $url;
+    }
+    echo json_encode($response);
     exit;
 }
 

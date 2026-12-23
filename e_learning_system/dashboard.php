@@ -5,7 +5,7 @@ include __DIR__ . '/db_config.php';
 include __DIR__ . '/layout.php';
 include __DIR__ . '/gamification.php';
 include __DIR__ . '/recommendations.php';
-require_login('dashboard.php');
+require_login('dashboard.php', 'login.php', $conn);
 
 $user_id = (int) $_SESSION['user_id'];
 ensure_learning_stats($conn, $user_id);
@@ -47,6 +47,10 @@ $stats_stmt = $conn->prepare(
 $stats_stmt->bind_param("i", $user_id);
 $stats_stmt->execute();
 $learning_stats = $stats_stmt->get_result()->fetch_assoc();
+$cert_count_stmt = $conn->prepare("SELECT COUNT(*) AS total FROM certificates WHERE user_id = ?");
+$cert_count_stmt->bind_param("i", $user_id);
+$cert_count_stmt->execute();
+$certificate_count = (int) $cert_count_stmt->get_result()->fetch_assoc()['total'];
 $weak_topics = get_weak_topics($conn, $user_id);
 $recommended_problems = get_recommended_problems($conn, $user_id, $weak_topics);
 render_header('Dashboard', 'dashboard');
@@ -57,22 +61,23 @@ render_header('Dashboard', 'dashboard');
     <p>Pick up where you left off or explore a new topic today.</p>
 </div>
 
-<div class="stats-grid">
+<div class="stats-grid admin-stats-grid">
     <div class="stat-card"><span class="stat-label">Courses available</span><span class="stat-value"><?= (int) $course_count ?></span><span class="muted">Ready to explore</span></div>
     <div class="stat-card"><span class="stat-label">Lessons in library</span><span class="stat-value"><?= (int) $lesson_count ?></span><span class="muted">Across all courses</span></div>
     <div class="stat-card"><span class="stat-label">My courses</span><span class="stat-value"><?= (int) $enrolled_count ?></span><span class="muted"><?= (int) $completed_count ?> lessons completed</span></div>
     <div class="stat-card"><span class="stat-label">Learning XP</span><span class="stat-value"><?= (int) $learning_stats['total_xp'] ?></span><span class="muted">Level <?= (int) $learning_stats['level'] ?></span></div>
     <div class="stat-card"><span class="stat-label">Learning streak</span><span class="stat-value"><?= (int) $learning_stats['current_streak'] ?></span><span class="muted">days</span></div>
+    <div class="stat-card"><span class="stat-label">Certificates</span><span class="stat-value"><?= $certificate_count ?></span><a class="text-link-sm" href="certificates_list.php">View certificates</a></div>
 </div>
 
 <div class="dashboard-grid">
     <div>
         <section class="panel">
-            <div class="section-heading"><h2>Continue learning</h2><span class="badge">0% complete</span></div>
+            <?php $course_progress = ($next_course && $next_course['lesson_count'] > 0) ? (int) round(($next_course['completed_lessons'] / $next_course['lesson_count']) * 100) : 0; ?>
+            <div class="section-heading"><h2>Continue learning</h2><span class="badge"><?= $course_progress ?>% complete</span></div>
             <?php if ($next_course): ?>
                 <h3><?= htmlspecialchars($next_course['title']) ?></h3>
                 <p class="muted"><?= htmlspecialchars($next_course['description']) ?></p>
-                <?php $course_progress = $next_course['lesson_count'] > 0 ? (int) round(($next_course['completed_lessons'] / $next_course['lesson_count']) * 100) : 0; ?>
                 <div class="progress-track" aria-label="Course progress"><div class="progress-value" style="width: <?= $course_progress ?>%;"></div></div>
                 <p class="muted"><?= $course_progress ?>% complete</p>
                 <div class="actions"><a class="button button-primary" href="course_detail.php?id=<?= (int) $next_course['id'] ?>">Continue course</a></div>

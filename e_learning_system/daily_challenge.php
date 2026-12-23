@@ -4,7 +4,7 @@ start_secure_session();
 include __DIR__ . '/db_config.php';
 include __DIR__ . '/layout.php';
 include __DIR__ . '/gamification.php';
-require_login('daily_challenge.php');
+require_login('daily_challenge.php', 'login.php', $conn);
 
 $user_id = (int) $_SESSION['user_id'];
 ensure_daily_challenge($conn);

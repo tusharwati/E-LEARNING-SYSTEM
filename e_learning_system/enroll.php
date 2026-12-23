@@ -2,7 +2,7 @@
 include __DIR__ . '/auth.php';
 start_secure_session();
 include __DIR__ . '/db_config.php';
-require_login('index.php');
+require_login('index.php', 'login.php', $conn);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: index.php');
@@ -14,6 +14,15 @@ $course_id = filter_input(INPUT_POST, 'course_id', FILTER_VALIDATE_INT);
 if (!$course_id || $course_id < 1) {
     http_response_code(400);
     exit('Invalid course.');
+}
+
+$role_stmt = $conn->prepare("SELECT role FROM users WHERE id = ? LIMIT 1");
+$role_stmt->bind_param("i", $_SESSION['user_id']);
+$role_stmt->execute();
+$account = $role_stmt->get_result()->fetch_assoc();
+if (!$account || ($account['role'] ?? '') === 'admin') {
+    http_response_code(403);
+    exit('Administrator accounts cannot enroll in learner courses.');
 }
 
 $course_stmt = $conn->prepare("SELECT id FROM courses WHERE id = ?");

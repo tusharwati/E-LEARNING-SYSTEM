@@ -3,7 +3,7 @@ include __DIR__ . '/auth.php';
 start_secure_session();
 include __DIR__ . '/db_config.php';
 include __DIR__ . '/layout.php';
-require_login('leaderboard.php');
+require_login('leaderboard.php', 'login.php', $conn);
 
 $user_id = (int) $_SESSION['user_id'];
 $leaderboard_stmt = $conn->prepare(

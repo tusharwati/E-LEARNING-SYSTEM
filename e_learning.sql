@@ -32,6 +32,9 @@ CREATE TABLE `courses` (
   `title` varchar(255) NOT NULL,
   `description` text NOT NULL,
   `thumbnail` varchar(255) DEFAULT 'default.jpg',
+  `is_published` tinyint(1) NOT NULL DEFAULT 1,
+  `difficulty` enum('Beginner','Intermediate','Advanced') NOT NULL DEFAULT 'Beginner',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE = utf8mb4_unicode_ci; --utf8mb4_0900_ai_ci;
 
@@ -79,6 +82,22 @@ INSERT INTO `courses` (`id`, `title`, `description`, `thumbnail`) VALUES
 INSERT INTO `course_categories` (`course_id`, `category_id`) VALUES
 (1, 1), (2, 2), (3, 2), (4, 2);
 
+CREATE TABLE `course_quizzes` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `course_id` int NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `description` text DEFAULT NULL,
+  `passing_marks` int NOT NULL DEFAULT 0,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `course_quizzes_course_unique` (`course_id`),
+  CONSTRAINT `course_quizzes_course_fk` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `course_quizzes` (`course_id`, `title`, `passing_marks`, `is_active`)
+SELECT `id`, `title`, 0, 1 FROM `courses`;
+
 -- --------------------------------------------------------
 
 --
@@ -96,6 +115,23 @@ CREATE TABLE `lessons` (
   `file_path` varchar(255) NOT NULL,
   PRIMARY KEY (`id`),
   KEY `lessons_course_idx` (`course_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `learning_resources` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `course_id` int NOT NULL,
+  `lesson_id` int DEFAULT NULL,
+  `title` varchar(255) NOT NULL,
+  `original_name` varchar(255) NOT NULL,
+  `file_path` varchar(255) NOT NULL,
+  `mime_type` varchar(100) NOT NULL DEFAULT 'application/pdf',
+  `file_size` int NOT NULL DEFAULT 0,
+  `uploaded_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `learning_resources_course_idx` (`course_id`),
+  KEY `learning_resources_lesson_idx` (`lesson_id`),
+  CONSTRAINT `learning_resources_course_fk` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `learning_resources_lesson_fk` FOREIGN KEY (`lesson_id`) REFERENCES `lessons` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
@@ -123,6 +159,12 @@ INSERT INTO `modules` (`id`, `course_id`, `title`, `position`) VALUES
 
 UPDATE `lessons` SET `module_id` = `course_id`, `position` = `id`;
 
+INSERT INTO `learning_resources`
+  (`course_id`, `lesson_id`, `title`, `original_name`, `file_path`, `mime_type`, `file_size`)
+SELECT `course_id`, `id`, CONCAT(`title`, ' notes'), `file_path`, `file_path`, 'application/pdf', 0
+FROM `lessons`
+WHERE `file_path` IS NOT NULL AND `file_path` <> '';
+
 -- --------------------------------------------------------
 
 --
@@ -139,15 +181,18 @@ CREATE TABLE `quizzes` (
 CREATE TABLE `quiz_questions` (
   `id` int NOT NULL AUTO_INCREMENT,
   `course_id` int NOT NULL,
+  `quiz_id` int DEFAULT NULL,
   `legacy_quiz_id` int DEFAULT NULL,
   `question` text NOT NULL,
   `explanation` text DEFAULT NULL,
   `topic` varchar(100) DEFAULT NULL,
   `position` int NOT NULL DEFAULT 1,
+  `marks` int NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `quiz_questions_legacy_unique` (`legacy_quiz_id`),
   KEY `quiz_questions_course_idx` (`course_id`),
   CONSTRAINT `quiz_questions_course_fk` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE CASCADE
+  ,CONSTRAINT `quiz_questions_quiz_fk` FOREIGN KEY (`quiz_id`) REFERENCES `course_quizzes` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `quiz_options` (
@@ -165,12 +210,15 @@ CREATE TABLE `quiz_attempts` (
   `id` int NOT NULL AUTO_INCREMENT,
   `user_id` int NOT NULL,
   `course_id` int NOT NULL,
+  `quiz_id` int DEFAULT NULL,
   `score` int NOT NULL DEFAULT 0,
   `total_questions` int NOT NULL DEFAULT 0,
+  `passed` tinyint(1) NOT NULL DEFAULT 0,
   `submitted_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `quiz_attempts_user_idx` (`user_id`,`submitted_at`),
   CONSTRAINT `quiz_attempts_course_fk` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE CASCADE
+  ,CONSTRAINT `quiz_attempts_quiz_fk` FOREIGN KEY (`quiz_id`) REFERENCES `course_quizzes` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `quiz_attempt_answers` (
@@ -178,6 +226,7 @@ CREATE TABLE `quiz_attempt_answers` (
   `question_id` int NOT NULL,
   `selected_option_id` int DEFAULT NULL,
   `is_correct` tinyint(1) NOT NULL DEFAULT 0,
+  `marks_awarded` int NOT NULL DEFAULT 0,
   PRIMARY KEY (`attempt_id`,`question_id`),
   CONSTRAINT `quiz_attempt_answers_attempt_fk` FOREIGN KEY (`attempt_id`) REFERENCES `quiz_attempts` (`id`) ON DELETE CASCADE,
   CONSTRAINT `quiz_attempt_answers_question_fk` FOREIGN KEY (`question_id`) REFERENCES `quiz_questions` (`id`) ON DELETE CASCADE,
@@ -315,9 +364,13 @@ INSERT INTO `quizzes` (`id`, `course_id`, `question`, `answer`) VALUES
 (39, 4, 'What keyword is used to handle exceptions?', 'try'),
 (40, 4, 'Which keyword creates an object in Java?', 'new');
 
-INSERT INTO `quiz_questions` (`id`, `course_id`, `legacy_quiz_id`, `question`, `explanation`, `topic`, `position`)
-SELECT `id`, `course_id`, `id`, `question`, CONCAT('Review the course material for: ', `question`), 'Core concepts', `id`
-FROM `quizzes`;
+INSERT INTO `quiz_questions`
+  (`id`, `course_id`, `quiz_id`, `legacy_quiz_id`, `question`, `explanation`, `topic`, `position`, `marks`)
+SELECT q.`id`, q.`course_id`, cq.`id`, q.`id`, q.`question`,
+       CONCAT('Review the course material for: ', q.`question`),
+       'Core concepts', q.`id`, 1
+FROM `quizzes` q
+JOIN `course_quizzes` cq ON cq.`course_id` = q.`course_id`;
 
 INSERT INTO `quiz_options` (`question_id`, `option_text`, `is_correct`, `position`)
 SELECT `id`, `answer`, 1, 1 FROM `quizzes`;
@@ -340,8 +393,32 @@ CREATE TABLE `users` (
   `email` varchar(100) DEFAULT NULL,
   `password` varchar(255) DEFAULT NULL,
   `role` enum('student','admin') NOT NULL DEFAULT 'student',
+  `email_verified` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `verification_token` varchar(255) DEFAULT NULL,
+  `verification_expires` datetime DEFAULT NULL,
+  `password_reset_token` char(64) DEFAULT NULL,
+  `password_reset_expires` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `email` (`email`)
+  UNIQUE KEY `email` (`email`),
+  UNIQUE KEY `users_verification_token_unique` (`verification_token`),
+  UNIQUE KEY `users_password_reset_token_unique` (`password_reset_token`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `course_feedback` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `course_id` int NOT NULL,
+  `user_id` int NOT NULL,
+  `rating` tinyint NOT NULL,
+  `feedback` text NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `course_feedback_user_course_unique` (`user_id`, `course_id`),
+  KEY `course_feedback_course_idx` (`course_id`),
+  CONSTRAINT `course_feedback_course_fk` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `course_feedback_user_fk` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `course_enrollments` (
@@ -366,13 +443,13 @@ CREATE TABLE `lesson_progress` (
 -- Dumping data for table `users`
 --
 
-INSERT INTO `users` (`id`, `name`, `email`, `password`) VALUES
-(9, 'John Doe', 'john@gmail.com', 'John@123'),
-(10, 'Alice Smith', 'alice@example.com', 'password123'),
-(11, 'rahul', 'rahul@gmail.com', 'Rahul@123'),
-(12, 'Aman', 'Aman@gmail.com', 'Aman@123'),
-(14, 'sundar Madavi', 'sundar@gmail.com', 'Sundar@123'),
-(16, 'Tushar Watti', 'tushar@gmail.com', 'Tushar@123');
+INSERT INTO `users` (`id`, `name`, `email`, `password`, `email_verified`) VALUES
+(9, 'John Doe', 'john@gmail.com', 'John@123', 1),
+(10, 'Alice Smith', 'alice@example.com', 'password123', 1),
+(11, 'rahul', 'rahul@gmail.com', 'Rahul@123', 1),
+(12, 'Aman', 'Aman@gmail.com', 'Aman@123', 1),
+(14, 'sundar Madavi', 'sundar@gmail.com', 'Sundar@123', 1),
+(16, 'Tushar Watti', 'tushar@gmail.com', 'Tushar@123', 1);
 
 CREATE TABLE `daily_challenges` (
   `id` int NOT NULL AUTO_INCREMENT,

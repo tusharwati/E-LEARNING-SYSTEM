@@ -4,7 +4,9 @@ start_secure_session();
 include __DIR__ . '/db_config.php';
 include __DIR__ . '/layout.php';
 
-$result = $conn->query("SELECT * FROM courses ORDER BY id DESC");
+$result = $conn->query(
+    "SELECT * FROM courses WHERE is_published = 1 ORDER BY id DESC"
+);
 $category_result = $conn->query("SELECT name, slug FROM categories ORDER BY name");
 render_header('Explore courses');
 ?>
@@ -23,7 +25,7 @@ render_header('Explore courses');
     <div class="hero-panel">
         <span class="badge">Open learning library</span>
         <strong><?= (int) $result->num_rows ?> courses</strong>
-        <span class="muted">Start browsing freely. Create an account when you are ready to learn.</span>
+        <span class="muted">Start browsing freely, then log in when you are ready to learn.</span>
     </div>
 </section>
 

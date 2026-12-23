@@ -3,7 +3,7 @@ include __DIR__ . '/auth.php';
 start_secure_session();
 include __DIR__ . '/db_config.php';
 include __DIR__ . '/layout.php';
-require_login('quiz.php?id=' . (int) ($_GET['id'] ?? 0));
+require_login('quiz.php?id=' . (int) ($_GET['id'] ?? 0), 'login.php', $conn);
 
 $course_id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$course_id || $course_id < 1) {
@@ -11,7 +11,13 @@ if (!$course_id || $course_id < 1) {
     exit('Invalid course.');
 }
 
-$course_stmt = $conn->prepare("SELECT title FROM courses WHERE id = ?");
+$course_stmt = $conn->prepare(
+    "SELECT c.title AS course_title, cq.id AS quiz_id, cq.title AS quiz_title,
+            cq.passing_marks, cq.is_active
+     FROM courses c
+     JOIN course_quizzes cq ON cq.course_id = c.id
+     WHERE c.id = ? AND c.is_published = 1"
+);
 $course_stmt->bind_param("i", $course_id);
 $course_stmt->execute();
 $course = $course_stmt->get_result()->fetch_assoc();
@@ -19,14 +25,19 @@ if (!$course) {
     http_response_code(404);
     exit('Course not found.');
 }
+require_course_enrollment($conn, $course_id, 'quiz.php?id=' . $course_id);
+if ((int) $course['is_active'] !== 1) {
+    http_response_code(403);
+    exit('This quiz is currently inactive.');
+}
 
 $question_stmt = $conn->prepare(
-    "SELECT id, question, explanation, topic
+    "SELECT id, question, explanation, topic, marks
      FROM quiz_questions
-     WHERE course_id = ?
+     WHERE quiz_id = ? AND course_id = ?
      ORDER BY position, id"
 );
-$question_stmt->bind_param("i", $course_id);
+$question_stmt->bind_param("ii", $course['quiz_id'], $course_id);
 $question_stmt->execute();
 $question_result = $question_stmt->get_result();
 $questions = [];
@@ -68,48 +79,77 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             : null;
         $is_correct = $selected && (int) $selected['is_correct'] === 1;
         if ($is_correct) {
-            $score++;
+            $score += (int) $question['marks'];
         }
         $answers[$question_id] = [
             'selected_option_id' => $selected ? $selected_id : null,
             'is_correct' => $is_correct,
+            'marks_awarded' => $is_correct ? (int) $question['marks'] : 0,
         ];
     }
 
     $conn->begin_transaction();
     try {
         $attempt_stmt = $conn->prepare(
-            "INSERT INTO quiz_attempts (user_id, course_id, score, total_questions)
-             VALUES (?, ?, ?, ?)"
+            "INSERT INTO quiz_attempts
+             (user_id, course_id, quiz_id, score, total_questions, passed)
+             VALUES (?, ?, ?, ?, ?, ?)"
         );
         $total_questions = count($questions);
-        $attempt_stmt->bind_param("iiii", $_SESSION['user_id'], $course_id, $score, $total_questions);
+        $passed = $score >= (int) $course['passing_marks'] ? 1 : 0;
+        $attempt_stmt->bind_param(
+            "iiiiii",
+            $_SESSION['user_id'],
+            $course_id,
+            $course['quiz_id'],
+            $score,
+            $total_questions,
+            $passed
+        );
         $attempt_stmt->execute();
         $attempt_id = $conn->insert_id;
 
         foreach ($answers as $question_id => $answer) {
             $selected_option_id = $answer['selected_option_id'];
             $is_correct_value = $answer['is_correct'] ? 1 : 0;
+            $marks_awarded = (int) $answer['marks_awarded'];
             if ($selected_option_id === null) {
                 $answer_stmt = $conn->prepare(
                     "INSERT INTO quiz_attempt_answers
-                     (attempt_id, question_id, selected_option_id, is_correct)
-                     VALUES (?, ?, NULL, ?)"
+                     (attempt_id, question_id, selected_option_id, is_correct, marks_awarded)
+                     VALUES (?, ?, NULL, ?, ?)"
                 );
-                $answer_stmt->bind_param("iii", $attempt_id, $question_id, $is_correct_value);
+                $answer_stmt->bind_param(
+                    "iiii",
+                    $attempt_id,
+                    $question_id,
+                    $is_correct_value,
+                    $marks_awarded
+                );
             } else {
                 $answer_stmt = $conn->prepare(
                     "INSERT INTO quiz_attempt_answers
-                     (attempt_id, question_id, selected_option_id, is_correct)
-                     VALUES (?, ?, ?, ?)"
+                     (attempt_id, question_id, selected_option_id, is_correct, marks_awarded)
+                     VALUES (?, ?, ?, ?, ?)"
                 );
-                $answer_stmt->bind_param("iiii", $attempt_id, $question_id, $selected_option_id, $is_correct_value);
+                $answer_stmt->bind_param(
+                    "iiiii",
+                    $attempt_id,
+                    $question_id,
+                    $selected_option_id,
+                    $is_correct_value,
+                    $marks_awarded
+                );
             }
             $answer_stmt->execute();
             $answer_stmt->close();
         }
         $conn->commit();
-        $attempt = ['score' => $score, 'total_questions' => $total_questions];
+        $attempt = [
+            'score' => $score,
+            'total_questions' => $total_questions,
+            'passed' => $passed,
+        ];
     } catch (Throwable $error) {
         $conn->rollback();
         throw $error;
@@ -117,28 +157,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $history_stmt = $conn->prepare(
-    "SELECT score, total_questions, submitted_at
+    "SELECT score, total_questions, passed, submitted_at
      FROM quiz_attempts
-     WHERE user_id = ? AND course_id = ?
+     WHERE user_id = ? AND quiz_id = ?
      ORDER BY submitted_at DESC
      LIMIT 5"
 );
-$history_stmt->bind_param("ii", $_SESSION['user_id'], $course_id);
+$history_stmt->bind_param("ii", $_SESSION['user_id'], $course['quiz_id']);
 $history_stmt->execute();
 $history = $history_stmt->get_result();
 
-render_header('Quiz: ' . $course['title'], 'practice');
+render_header('Quiz: ' . $course['quiz_title'], 'practice');
 ?>
 <div class="page-heading">
     <span class="eyebrow">Knowledge check</span>
-    <h1><?= htmlspecialchars($course['title']) ?> quiz</h1>
-    <p>Choose the best answer for each question. Your score and attempt history are saved securely.</p>
+    <h1><?= htmlspecialchars($course['quiz_title']) ?></h1>
+    <p>Choose the best answer for each question. Passing marks: <?= (int) $course['passing_marks'] ?>.</p>
 </div>
 
 <?php if ($attempt): ?>
     <section class="panel">
         <h2>Attempt complete</h2>
-        <p class="stat-value"><?= (int) $attempt['score'] ?> / <?= (int) $attempt['total_questions'] ?></p>
+        <p class="stat-value"><?= (int) $attempt['score'] ?> marks</p>
+        <p class="badge <?= $attempt['passed'] ? 'badge-success' : 'badge-warn' ?>">
+            <?= $attempt['passed'] ? 'Passed' : 'Not passed' ?>
+        </p>
         <p class="muted">Review the explanations below, then try again whenever you are ready.</p>
     </section>
 <?php endif; ?>
@@ -174,7 +217,10 @@ render_header('Quiz: ' . $course['title'], 'practice');
     <?php else: ?>
         <?php while ($past_attempt = $history->fetch_assoc()): ?>
             <p>
-                <strong><?= (int) $past_attempt['score'] ?>/<?= (int) $past_attempt['total_questions'] ?></strong>
+                <strong><?= (int) $past_attempt['score'] ?> marks</strong>
+                <span class="badge <?= !empty($past_attempt['passed']) ? 'badge-success' : 'badge-warn' ?>">
+                    <?= !empty($past_attempt['passed']) ? 'Passed' : 'Not passed' ?>
+                </span>
                 <span class="muted"> · <?= htmlspecialchars($past_attempt['submitted_at']) ?></span>
             </p>
         <?php endwhile; ?>
