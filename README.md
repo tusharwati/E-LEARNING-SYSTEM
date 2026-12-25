@@ -1,95 +1,131 @@
-E-Learning Platform (Free Courses Platform)
-Project Overview
+# LearnSpace E-Learning Platform
 
-This E-Learning System is a web-based platform designed to provide completely free online courses for learners.
-The goal of this project is to make quality education accessible to everyone without any paid subscriptions or hidden charges.
+LearnSpace is a full-stack PHP + MySQL e-learning platform designed for
+XAMPP/Apache. Visitors can browse courses without an account, while protected
+actions open a same-page login/signup modal.
 
-The system allows users to explore courses, watch learning content, download study materials, they can give quizes also and improve their skills in an easy and user-friendly environment.
+The project uses traditional server-rendered PHP and does not require Laravel,
+React, Node.js, Firebase, MongoDB, or another framework.
 
-🎯 Objectives
-  Provide 100% free educational content
-  Create a simple and attractive learning platform
-  Help students learn at their own pace
-  Encourage self-learning and skill development
+## Features
 
-Key Features
+- Public homepage, course catalog, categories, and course previews
+- Secure login, signup, email verification, and password reset
+- Optional real Google OAuth login
+- Course enrollment and lesson progress tracking
+- MCQ quizzes with scores, explanations, and attempt history
+- Practice problems with topic, difficulty, and tag filters
+- Daily challenges, XP, levels, streaks, and leaderboard
+- Rule-based topic recommendations
+- Course completion certificates
+- Protected admin dashboard for courses, lessons, quizzes, users, resources,
+  enrollments, reports, feedback, and certificates
+- Responsive desktop, tablet, and mobile UI
 
-1. Free courses (no payment required)
-2. Public course browsing with protected learning actions
-3. User registration and secure login
-4. Video-based lessons and downloadable notes / PDFs
-5. Course enrollment and lesson progress
-6. Normalized MCQ quizzes with attempt history
-7. Practice problems with safe, non-executing answer checks
-8. Daily challenges, XP, levels, streaks, and leaderboard
-9. Rule-based personalized topic and practice recommendations
+## Technology
 
-Responsive design for mobile and desktop
-Secure authentication, password hashing, sessions, and CSRF protection
+- PHP 8.x
+- MySQL
+- Apache through XAMPP
+- HTML5, CSS3, and JavaScript
+- PHP sessions and CSRF tokens
+- Prepared SQL statements
+- Google OAuth 2.0 when configured
 
-🛠️ Technologies Used
-Frontend :
-  1.HTML
-  2.CSS
-  3.JavaScript
-  4.jQuery / AJAX
+## Local setup
 
-Backend :
-  1.PHP
-  2.Database
-  3.MySQL
+1. Copy the repository into your XAMPP `htdocs` folder.
+2. Start Apache and MySQL from the XAMPP Control Panel.
+3. Create a database named `e_learning`.
+4. Import `e_learning.sql`.
+5. Apply `phase13_certificates.sql` after importing the full dump.
+6. If upgrading an older database, apply migrations in this order:
 
-Tools:
-  1.VS Code
-  2.XAMPP / WAMP
+   ```text
+   phase2_security_migration.sql
+   phase4_course_structure.sql
+   phase5_quiz_system.sql
+   phase6_practice.sql
+   phase7_gamification.sql
+   phase11_email_verification.sql
+   phase12_password_reset.sql
+   phase13_certificates.sql
+   phase14_admin_upgrade.sql
+   ```
 
-How to Run the Project :
-  Clone the repository
-  git clone https://github.com/tusharwati/E-LEARNING-SYSTEM.git
-  Move the project folder to the htdocs folder (XAMPP)
-  Import e_learning.sql into MySQL as the e_learning database. The dump is compatible with the XAMPP MySQL version used by this project.
-  The included configuration uses the default XAMPP root account without a password.
-  If your MySQL root account has a password, update $password in e_learning_system/db_config.php
-  Start Apache and MySQL from the XAMPP Control Panel
-  Open the application folder in your browser:
-  http://localhost/E-LEARNING-SYSTEM/e_learning_system/
+7. Check `e_learning_system/db_config.php`. The default XAMPP settings are:
 
-Visitors can browse the homepage, course catalog, course previews, and preparation categories without an account. Signup or login is requested only when starting a lesson, attempting a quiz, or opening the dashboard/profile. After authentication, the visitor is returned to the page they originally requested.
+   ```php
+   $host = "localhost";
+   $user = "root";
+   $password = "";
+   $dbname = "e_learning";
+   ```
 
-Authentication modal:
-  Protected actions open an on-page login modal. Full-page login.php and signup.php routes remain available as fallbacks.
-  Email/password authentication uses CSRF validation, password hashing, password verification, and temporary legacy plaintext-password upgrades.
-  Signup normalizes and validates email addresses server-side, checks uniqueness with prepared statements, and requires email verification before protected features can be used. Apply `phase11_email_verification.sql` to an existing database; new accounts receive a 24-hour verification link. On local development without SMTP, the link is logged and shown in the signup response for testing.
-  Google OAuth activates when the Apache/PHP environment provides GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Register the callback URL as:
-  http://localhost/E-LEARNING-SYSTEM.worktrees/run-locally-setup/e_learning_system/google_auth.php
-  Without those credentials, the modal displays "Google login setup required." and does not fake social authentication.
-  Password reset uses single-use links that expire after one hour. Apply `phase12_password_reset.sql` to an existing database. During local development, the reset link is shown after a request for an existing account because SMTP may not be configured.
-OUTPUTS :
-<img width="917" height="581" alt="Screenshot (208)" src="https://github.com/user-attachments/assets/e53b4cf0-0ae4-4fee-a142-1176975f8c8c" />
-<img width="1327" height="604" alt="Screenshot (209)" src="https://github.com/user-attachments/assets/dc8894a0-6eb3-4b5b-a942-cb033c58adc9" />
-<img width="1344" height="599" alt="Screenshot (210)" src="https://github.com/user-attachments/assets/0dfd3d51-f094-45e5-821a-763aab9bb744" />
-<img width="1318" height="597" alt="Screenshot (211)" src="https://github.com/user-attachments/assets/6553b853-5864-4cbe-9014-2b45c8cb1e0b" />
+8. Open:
 
+   `http://localhost/E-LEARNING-SYSTEM/e_learning_system/`
 
-👥 User Roles
-Student :
-  1.Register & login
-  2.Browse free courses
-  3.Watch videos
-  4.Download notes
+   Replace `E-LEARNING-SYSTEM` if your repository folder has a different name.
 
-Admin role groundwork is present in the schema. The admin management interface is planned for a later phase.
-  
-Future Enhancements
+## Optional Google OAuth
 
-Admin dashboard for managing learning content
-Certificate generation
-Discussion forum
+Set these Apache/PHP environment variables:
 
-❤️ Why Free Courses?
+```text
+GOOGLE_CLIENT_ID
+GOOGLE_CLIENT_SECRET
+```
 
-Education should be accessible to everyone.
-This project focuses on learning without financial barriers, helping students grow their knowledge and skills freely.
+Register this callback URL in Google Cloud Console:
 
-📜 License
-This project is open-source and free to use for educational purposes.
+```text
+http://localhost/E-LEARNING-SYSTEM/e_learning_system/google_auth.php
+```
+
+If credentials are unavailable, the application displays:
+
+`Google login setup required.`
+
+## Security
+
+- Prepared statements
+- `password_hash()` and `password_verify()`
+- Server-side email and password validation
+- Email verification before protected access
+- CSRF protection
+- Secure PHP sessions and session regeneration
+- Server-side student/admin role checks
+- Safe return URL validation
+- Escaped dynamic output
+- Server-side score, XP, user ID, and role handling
+- No arbitrary user-code execution
+
+## Main files
+
+- `e_learning_system/index.php` — public homepage
+- `e_learning_system/auth.php` — authentication and security helpers
+- `e_learning_system/auth_action.php` — modal login/signup endpoint
+- `e_learning_system/layout.php` — shared layout and authentication modal
+- `e_learning_system/dashboard.php` — student dashboard
+- `e_learning_system/course_detail.php` — course preview
+- `e_learning_system/lesson.php` — protected lesson view
+- `e_learning_system/quiz.php` — quiz attempt
+- `e_learning_system/practice.php` — practice problem catalog
+- `e_learning_system/problem.php` — practice problem
+- `e_learning_system/admin.php` — admin dashboard
+- `e_learning.sql` — complete database dump
+- `PROJECT_GUIDE.md` — detailed architecture and feature guide
+
+## Email delivery
+
+Email verification and password reset use PHP `mail()`. Local development
+without SMTP logs and may display development-only links. Production should
+use a configured SMTP provider or mail service.
+
+## Testing
+
+Before release, test public browsing, modal signup/login, email verification,
+password reset, protected routes, course progress, quizzes, practice
+submissions, daily challenges, leaderboard calculations, admin access, and
+mobile layouts.
